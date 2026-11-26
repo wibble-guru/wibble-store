@@ -7,6 +7,8 @@ import { PANO } from "./projection";
  * CCTV 모달: 모니터 하나에 4분할(시안 순서 CAM1 CAM2 / CAM5 CAM4).
  * 지금 장면이 비추는 칸을 강조하고 영상 상태(실시간·되돌려 보기·되감기·저장)를 표시한다.
  *
+ * bare: 매장 밖에서 휴대폰으로 받아 보는 영상. 모니터 틀·4분할 없이 그 카메라 화면 한 칸만 띄운다.
+ *
  * ※ 기능 확인용. 칸 안의 그림은 CCTV 영상이 생기기 전까지 매장 파노라마를 잘라 흑백으로 쓴다.
  *   영상이 생기면 SHOTS[id].file을 칸에 깐다.
  */
@@ -50,15 +52,15 @@ function crop(cam: CamId) {
   };
 }
 
-export function CctvMonitor({ shot, clock }: { shot: ShotId; clock: string }) {
+export function CctvMonitor({ shot, clock, bare = false }: { shot: ShotId; clock: string; bare?: boolean }) {
   const { cam, mode } = SHOTS[shot];
   const secs = useTicker(mode === "live" || mode === "replay" ? 1 : mode === "rewind" ? -7 : 0);
 
   return (
-    <div className="cctv" role="img" aria-label={`CCTV ${cam} ${MODE[mode]} — ${CAMS[cam]}`}>
-      <div className="monitor" key={shot}>
+    <div className={`cctv${bare ? " bare" : ""}`} role="img" aria-label={`CCTV ${cam} ${MODE[mode]} — ${CAMS[cam]}`}>
+      <div className={bare ? "phone-feed" : "monitor"} key={shot}>
         <div className="screen">
-          {ORDER.map((id) => {
+          {(bare ? [cam] : ORDER).map((id) => {
             const on = id === cam;
             return (
               <div key={id} className={`cam${on ? " on" : ""}${on ? ` ${mode}` : ""}`}>

@@ -55,6 +55,10 @@ C = dict(
     stripe=mat("cut_crosswalk", (0.75, 0.75, 0.72), rough=0.2),
     awning=mat("cut_awning", (0.0, 0.3, 0.29), rough=0.5),
     awning_light=mat("cut_awning_light", (1, 1, 1), emit=(0.92, 0.97, 1.0), emit_strength=8),
+    facade=mat("cut_facade", (0.22, 0.21, 0.2), rough=0.8),          # 건물 외벽
+    window_dark=mat("cut_window_dark", (0.03, 0.035, 0.04), rough=0.05),
+    window_lit=mat("cut_window_lit", (1, 0.85, 0.6), emit=(1.0, 0.8, 0.55), emit_strength=1.5),
+    shutter=mat("cut_shutter", (0.16, 0.17, 0.18), rough=0.6, metal=0.2),
 )
 
 TMP = "cut_tmp"
@@ -185,6 +189,12 @@ def door_open_front():
     # 열린 문짝: 양옆 고정 유리 뒤로 밀려 들어감
     tbox("door_leaf_a", WALL_L - 0.07, WALL_L - 0.05, DOOR_Y[0] - 0.85, DOOR_Y[0] + 0.05, 0.02, 2.4, g)
     tbox("door_leaf_b", WALL_L - 0.07, WALL_L - 0.05, DOOR_Y[1] - 0.05, DOOR_Y[1] + 0.85, 0.02, 2.4, g)
+    street_front()
+
+
+def street_front():
+    """매장 앞 보도·연석·횡단보도·처마와 처마 조명 (문은 건드리지 않음)"""
+    WALL_L = S["WALL_L"]
     tbox("sidewalk", -7.0, WALL_L - 0.05, -20, 40, -0.1, 0.0, C["sidewalk"])
     tbox("curb", -7.15, -7.0, -20, 40, -0.15, 0.0, M["counter_base"])
     for k in range(7):
@@ -367,6 +377,54 @@ def exit_door_2():
         footprint(f"fp_{i}", x, y, math.radians(90), m=C["wet"] if x > S["WALL_L"] else C["wet_out"], s=1.1)
 
 
+def block_around():
+    """매장이 건물 1층으로 보이게: 위층, 양옆 이웃 건물 (멀리서 돌아보는 컷만)"""
+    WALL_L, WALL_R, WALL_BACK, BACK_MAIN, CEIL = S["WALL_L"], S["WALL_R"], S["WALL_BACK"], S["BACK_MAIN"], S["CEIL"]
+    face = C["facade"]
+    # 위층 3개 층. 창문 몇 개만 희미하게 켜짐
+    tbox("upper", WALL_L - 0.3, WALL_R + 3, WALL_BACK - 0.3, BACK_MAIN + 0.3, CEIL, CEIL + 9.0, face)
+    for fl in range(3):
+        z0 = CEIL + 0.9 + fl * 3.0
+        for k, yy in enumerate((0.0, 2.6, 5.2, 7.8, 10.0)):
+            lit = (fl, k) in ((0, 3), (2, 1))
+            tbox(f"win_{fl}_{k}", WALL_L - 0.32, WALL_L - 0.3, yy, yy + 1.4, z0, z0 + 1.3,
+                 C["window_lit"] if lit else C["window_dark"])
+    tbox("sign_band", WALL_L - 0.35, WALL_L - 0.3, WALL_BACK - 0.2, BACK_MAIN + 0.2, 2.75, CEIL + 0.5, C["awning"])
+    # 매장 앞쪽(-y) 이웃: 셔터 내린 가게
+    tbox("nb_front", WALL_L - 0.2, WALL_R + 3, -13.0, WALL_BACK - 0.3, 0.0, 11.0, face)
+    tbox("nb_front_shutter", WALL_L - 0.25, WALL_L - 0.2, -11.5, -2.2, 0.0, 2.6, C["shutter"])
+    # 매장 안쪽(+y) 이웃: 어두운 건물
+    tbox("nb_back", WALL_L - 0.1, WALL_R + 3, BACK_MAIN + 0.3, 24.0, 0.0, 13.0, face)
+    tbox("nb_back_shutter", WALL_L - 0.15, WALL_L - 0.1, 13.0, 21.0, 0.0, 2.6, C["shutter"])
+
+
+def flee_look_back():
+    # 매장 밖으로 도망치다 도로 위에서 뒤돌아봄: 빛나는 통유리 매장이 비스듬히, 비 오는 어두운 거리
+    street_front()
+    block_around()
+    hide("lamp_pole_-2", "lamp_-2")                       # 카메라 바로 앞을 가로막는 가로등
+    aim(-12.0, -5.0, 1.6, 42, 2, lens=28)
+
+
+def point_light(name, loc, watts, color, radius=0.1):
+    ld = bpy.data.lights.new("cut_" + name, "POINT")
+    ld.energy = watts; ld.color = color; ld.shadow_soft_size = radius
+    lo = bpy.data.objects.new(ld.name, ld)
+    lo.location = loc
+    tmp_col().objects.link(lo)
+    return lo
+
+
+def exit_phone(on):
+    # 휴대폰 컷: 계산대 뒤 직원 자리에서 손에 든 휴대폰. 아래로 계산대 상판(POS·호출벨), 너머로 매장 통로.
+    # .1 화면 꺼짐 → .2 화면 켜짐 (화면 빛이 손을 비춤)
+    aim(0.0, -0.2, 1.55, 0, -16, lens=26)
+    held_phone(local(0.0, -0.04, -0.46), on)
+    arm("r", local(0.012, -0.135, -0.47), side=1)
+    if on:
+        point_light("screen_glow", local(0.0, -0.04, -0.4), 1.5, (0.85, 0.92, 1.0), radius=0.06)
+
+
 def exit_reflection(on):
     door_open_front()
     aim(-5.4, 14.0, 1.6, 4, -34, lens=26)
@@ -384,6 +442,8 @@ CUTS = {
     "go-out": [go_out_1, go_out_2],
     "exit-door": [exit_door_1, exit_door_2],
     "exit-reflection": [lambda: exit_reflection(True), lambda: exit_reflection(False)],
+    "exit-phone": [lambda: exit_phone(False), lambda: exit_phone(True)],
+    "flee-look-back": [flee_look_back],                   # 매장 밖 배경 가이드 (게임 컷씬 아님)
 }
 
 

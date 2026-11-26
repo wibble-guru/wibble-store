@@ -82,7 +82,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
       title: "상품 보관",
       look: "counter",
       lines: [
-        { cut: "q1a-box", hold: 2 }, "봉지 두 개를 계산대 아래의 검수함에 넣는다.",
+        "봉지 두 개를 계산대 아래의 검수함에 넣는다.",
         "혹시 몰라 일지에 시간과 상품명을 적어 둔다.",
         "다시 진열대를 확인한다.",
         "이번에는 아무것도 떨어지지 않는다.",
@@ -128,7 +128,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
       id: "Q1-D",
       title: "점장에게 보고",
       lines: [
-        { sfx: "phone-shutter" }, "진열대 사진을 찍어 점장에게 보낸다.",
+        { cut: "q1d-send", hold: "scene" }, { sfx: "phone-shutter" }, "진열대 사진을 찍어 점장에게 보낸다.",
         { sfx: "msg" }, "[점장님]\n\"그거 진열할 때 너무 앞으로 빼놓은 거 아니에요?\"\n\"일단 안쪽으로 좀 밀어 넣어 봐요.\"",
         "당신은 이미 안쪽까지 넣었다고 답한다.",
         { sfx: "phone-vibe" }, "다른 상품을 정리하려는데 휴대폰이 다시 진동한다.",
@@ -394,7 +394,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
       id: "Q4-A",
       title: "분실물 보관",
       lines: [
-        { cut: "q4a-lock", hold: 2 }, "휴대폰을 분실물 보관함에 넣고 발견 시각과 위치를 기록한다.",
+        "휴대폰을 분실물 보관함에 넣고 발견 시각과 위치를 기록한다.",
         "뚜껑을 닫아 잠근다.",
         "당신은 계산대에 앉아 일지를 다시 펼친다.",
         { sfx: "box-shutter" }, "찰칵.",
@@ -491,7 +491,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
         "문 안쪽에서 노크하는 소리가 난다.",
         { sfx: "knock" }, "잠시 뒤, 같은 간격으로 다시 세 번. 안에서 밖에 누가 있는지 확인하려는 것 같다.",
         "당신은 대답하려다 멈춘다.",
-        { sfx: "water-seep" }, { fx: "water-door" }, "문 아래로 물이 아주 조금씩 흘러나온다.",
+        { cut: "q5d-door", hold: "scene", frame: 1 }, { sfx: "water-seep" }, { fx: "water-door" }, "문 아래로 물이 아주 조금씩 흘러나온다.",
       ],
       question: {
         prompt: "어떻게 대응하겠습니까?",
@@ -773,7 +773,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
       title: "손님의 증언",
       place: "outside",
       lines: [
-        { cut: "go-out" }, "문을 지나 밝은 처마 아래로 나온다.",
+        "문을 지나 밝은 처마 아래로 나온다.",
         "손님은 아직 가게 옆 횡단보도 신호를 기다리고 있다.",
         "당신은 가까운 거리에서 말을 건다.",
         { who: "player" }, "\"저기요, 아까 나가실 때 문 앞에 사람 있었어요?\"",
@@ -794,7 +794,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
       place: "outside",
       lines: [
         "점장에게 밖으로 이동하겠다고 메시지를 보낸다.",
-        { cut: "go-out" }, "밝은 처마 아래, 매장 내부와 출입문을 동시에 볼 수 있는 곳에 선다.",
+        "밝은 처마 아래, 매장 내부와 출입문을 동시에 볼 수 있는 곳에 선다.",
         { who: "manager" }, "\"지금 밖에 계신 거예요?\"",
         { who: "player" }, "\"네. 문 앞인데, 계속 안 닫혀요.\"",
         "점장은 통화 상태를 유지하겠다고 한다.",
@@ -903,7 +903,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
         { cctv: null }, "점장에게 이동 위치를 공유한다.",
         { sfx: "door-close-dry" }, "문이 한 번 닫히려다,",
         { sfx: "door-open-dry" }, "다시 열린다.",
-        { cut: "exit-door" }, { sfx: "wet-step" }, "당신이 밝은 도로 쪽으로 걸음을 옮길 때, 등 뒤에서 젖은 신발이 타일에 닿는 소리가 난다.",
+        { sfx: "wet-step" }, "당신이 밝은 도로 쪽으로 걸음을 옮길 때, 등 뒤에서 젖은 신발이 타일에 닿는 소리가 난다.",
       ],
       next: "END-EXIT-IN",
     }),
@@ -1244,7 +1244,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
       time: "05:58",
       lines: [
         { door: "close" }, "당신은 매장 앞을 벗어난다.",
-        { sfx: "phone-vibe" }, "휴대폰이 진동한다.",
+        { cut: "exit-phone", hold: "scene" }, { sfx: "phone-vibe" }, "휴대폰이 진동한다.",
         "점장이 방금 확인한 출입구 CCTV 캡처 두 장을 보내 왔다.",
         "[점장님]\n\"방금 나올 때 옆에 다른 사람 있었어요?\"",
         { cctv: "exit-0558" }, "05:58:02, 당신이 혼자 자동문을 나선다.",
@@ -1261,7 +1261,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
       title: "함께 나온 사람",
       time: "05:58",
       lines: [
-        { sfx: "msg" }, "매장 부근을 벗어나자 점장의 메시지가 도착한다.",
+        { cut: "exit-phone", hold: "scene" }, { sfx: "msg" }, "매장 부근을 벗어나자 점장의 메시지가 도착한다.",
         "[점장님]\n\"아까 밖으로 나왔을 때 말고, 방금 또 누가 나갔어요?\"",
         "점장이 출입구 CCTV 캡처 두 장을 함께 보냈다.",
         { cctv: "exit-0549" }, "05:49:02, 당신이 처마 아래로 나온다.",
@@ -1277,7 +1277,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
       id: "END-EXIT-COMMON",
       title: "함께 나온 사람",
       lines: [
-        "당신은 점장에게 지금 있는 위치를 알려 주고 주변의 밝은 장소를 향해 이동한다.",
+        { cut: "exit-phone", hold: "scene", frame: 2 }, "당신은 점장에게 지금 있는 위치를 알려 주고 주변의 밝은 장소를 향해 이동한다.",
         "매장 쪽 소음이 조금씩 멀어진다.",
         { sfx: "footstep", wait: true }, "철벅.",
         "그 소리만 같은 거리에서 들려온다.",
@@ -1298,7 +1298,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
             },
           ],
         },
-        { cut: "exit-reflection", hold: 3 }, { sfx: "phone-sleep" }, "휴대폰 화면이 저절로 꺼진다. 검은 화면에 당신의 얼굴이 비친다.",
+        { cut: "exit-phone", hold: "scene", frame: 1 }, { sfx: "phone-sleep" }, "휴대폰 화면이 저절로 꺼진다. 검은 화면에 당신의 얼굴이 비친다.",
         "어깨 바로 뒤로, 젖은 소매 끝이 함께 비친다.",
         { sfx: "drip" }, "소매 끝에서 물이 한 방울 떨어진다. 톡.",
       ],

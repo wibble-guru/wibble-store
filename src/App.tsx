@@ -29,6 +29,7 @@ import {
 import { NODES, START, TYPES } from "./game/script";
 import { CctvMonitor } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
+import outsideArt from "./assets/store/outside.webp";
 import { PanoramaView, preloadBackdrops } from "./view/PanoramaView";
 import { stopAllAudio } from "./audio";
 import { setListenerYaw, setSpatialCentered } from "./spatial";
@@ -169,7 +170,9 @@ function Play({
   const cut = useMemo(() => {
     for (let i = Math.min(lineIdx, beats.length - 1); i >= 0; i--) {
       for (const c of beats[i].cues) {
-        if ("cut" in c) return lineIdx < i + (c.hold ?? 1) ? { id: c.cut, at: i } : null;
+        if (!("cut" in c)) continue;
+        const hold = c.hold === "scene" ? Infinity : (c.hold ?? 1);
+        return lineIdx < i + hold ? { id: c.cut, at: i, frame: c.frame } : null;
       }
     }
     return null;
@@ -191,6 +194,7 @@ function Play({
   useEffect(() => onBackdrop(backdrop), [backdrop]);
   useEffect(() => () => onBackdrop(null), []);
   useEffect(preloadCuts, []);
+  useEffect(() => void (new Image().src = outsideArt), []);
   useEffect(preloadBackdrops, []);
   useEffect(preloadSfx, []);
   // 출입문 소리를 미리 받고, 진행이 끝나면(결과·다시 하기) 남은 바깥 빗소리를 끈다
@@ -291,11 +295,13 @@ function Play({
 
   return (
     <>
-      {cut && <Cutscene key={`${node.id}:${cut.at}`} id={cut.id} />}
+      {/* 매장 밖: 길 건너에서 돌아본 매장 그림 한 장으로 매장 안 파노라마를 덮는다 (시선 돌리기 없음) */}
+      {place === "outside" && <img className="outside-bg" src={outsideArt} alt="" draggable={false} />}
+      {cut && <Cutscene key={`${node.id}:${cut.at}`} id={cut.id} frame={cut.frame} />}
       {cctv && <div className="cctv-dim" />}
       {cctv && (
         <div className="cctv-layer" style={{ bottom: `${panelH + 24}px` }}>
-          <CctvMonitor shot={cctv} clock={clock} />
+          <CctvMonitor shot={cctv} clock={clock} bare={place === "outside"} />
         </div>
       )}
 
@@ -348,7 +354,7 @@ function Play({
  */
 function CueDebug({ beat, cctv, cut, place }: { beat?: Beat; cctv: ShotId | null; cut: CutId | null; place: Place }) {
   const items: string[] = [];
-  if (place === "outside") items.push("장소: 매장 밖 (실외 배경 없음)");
+  if (place === "outside") items.push("장소: 매장 밖");
   if (cctv) items.push(`CCTV ${SHOTS[cctv].cam} ${SHOTS[cctv].mode} · ${cctv} — ${SHOTS[cctv].desc}`);
   if (cut) items.push(`컷씬 ${cut} — ${CUTS[cut].desc}`);
   for (const c of beat?.cues ?? []) {

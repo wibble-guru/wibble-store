@@ -8,6 +8,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolveLines, type Beat } from "../src/game/engine.ts";
 import { AMB, BACKDROPS, CAMS, CUTS, FX, PHOTOS, PLACE_AMB, SFX, SHOTS, type Cue } from "../src/game/media.ts";
+
+const holdNote = (hold?: number | "scene") => (hold === "scene" ? " (장면 끝까지)" : (hold ?? 1) > 1 ? ` (${hold}줄)` : "");
 import { NODES } from "../src/game/script.ts";
 
 type Use = { scene: string; text: string; beat: Beat; cue: Cue };
@@ -32,7 +34,7 @@ const short = (t: string) => t.replace(/\n/g, " ").slice(0, 40);
 const where = (pick: (c: Cue) => string | null | undefined, id: string) =>
   uses
     .filter((u) => pick(u.cue) === id)
-    .map((u) => `${u.scene} 「${short(u.text)}」${"cut" in u.cue && (u.cue.hold ?? 1) > 1 ? ` (${u.cue.hold}줄)` : ""}`);
+    .map((u) => `${u.scene} 「${short(u.text)}」${"cut" in u.cue ? holdNote(u.cue.hold) : ""}`);
 
 const out: string[] = [];
 const unused: string[] = [];

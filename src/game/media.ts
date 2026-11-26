@@ -34,17 +34,26 @@ type Sound = Entry & {
  * - `q1-pickup.gif` (또는 .webp .png .jpg) 한 장: 그대로 보여 준다. 움직이는 GIF·WebP도 된다
  * - `q1-pickup.1.webp` + `q1-pickup.2.webp` 두 장: 1번을 보여 주다가 2번으로 넘어간다
  * - 파일이 없으면 빈 화면(자리 표시)
+ *
+ * swapSfx: 두 장짜리에서 1번 → 2번으로 넘어가는 순간에 낼 효과음 (꺼진 화면 → 켜지는 휴대폰)
  */
+type Cut = Entry & { swapSfx?: SfxId };
+
 export const CUTS = {
+  "q1d-send": { desc: "계산대 뒤에서 내 휴대폰(실버 아이폰 6)을 들고 진열대 쪽을 찍어 점장에게 보낸다. 화면은 비워 두고 사진·메신저 화면 합성 자리" },
   "q1a-box": { desc: "과자 두 봉지를 계산대 아래 검수함에 넣고 뚜껑을 닫는다" },
   "q2a-under": { desc: "직원 쪽에서 계산대 아래를 살핀다. 전선·박스 사이, 통로 가까운 바닥에 물방울 세 개" },
-  "q4-phone": { desc: "계산대 아래 검은 휴대폰을 집어 든다. 사진 앱에 열린 사진 속에 지금의 내가 찍혀 있다" },
+  "q4-phone": { desc: "계산대 아래 검은 휴대폰(정체불명, 갤럭시 S8 모양)을 집어 든다. 사진 앱에 열린 사진 속에 지금의 내가 찍혀 있다" },
   "q4a-lock": { desc: "휴대폰을 분실물 보관함에 넣고 잠근다" },
   "q5d-door": { desc: "통로 쪽에서 화장실 문 아래를 살핀다. 물기 있는 타일 위로 통로 쪽을 향한 발자국 흔적이 나타난다" },
   "go-out": { desc: "계산대에서 나와 자동문을 지나 매장 밖으로 나간다 (실외 배경으로 넘어감)" },
   "exit-door": { desc: "밝은 도로 쪽으로 가려고 자동문을 통과한다. 등 뒤에서 젖은 신발이 타일에 닿는 소리" },
+  "exit-phone": {
+    desc: "어두운 밤길에서 손에 든 휴대폰. 꺼져 있던 화면이 켜지는 소리와 함께 하얗게 밝아진다",
+    swapSfx: "phone-on",
+  },
   "exit-reflection": { desc: "(END-EXIT 마지막) 손에 든 휴대폰 화면이 저절로 꺼지고, 검은 화면에 내 얼굴과 어깨 바로 뒤 젖은 소매 끝이 비친다. 소매 끝에서 물이 한 방울 떨어진다" },
-} satisfies Record<string, Entry>;
+} satisfies Record<string, Cut>;
 export type CutId = keyof typeof CUTS;
 
 // ------------------------------------------------------------------ CCTV 모달
@@ -233,7 +242,9 @@ export type Speaker = keyof typeof SPEAKERS;
 
 /**
  * 대본 lines 안에서 대사 바로 앞에 둔다. 그 대사가 화면에 나올 때 실행된다.
- * - cut: 매장 화면을 덮고 컷씬을 띄운다. hold = 이 대사부터 몇 줄 동안 보일지 (기본 1). 장면이 바뀌면 닫힌다
+ * - cut: 매장 화면을 덮고 컷씬을 띄운다. hold = 이 대사부터 몇 줄 동안 보일지 (기본 1). 장면이 바뀌면 닫힌다.
+ *   hold: "scene" 이면 장면 끝까지(그 사이 다른 컷씬이 나오면 그쪽으로 바뀐다).
+ *   frame: N 이면 두 장짜리 중 N번 그림만 넘김·효과음 없이 바로 보여 준다 (앞 장면의 컷씬을 이어 갈 때, 화면이 다시 꺼질 때)
  * - cctv: 모달을 열거나 장면을 바꾼다. null 이면 닫는다. 장면(노드)이 바뀌면 자동으로 닫힌다
  * - amb: 장소 기본 환경음 위에 덧씌운다. 장면이 바뀌면 풀린다
  * - photo: 휴대폰 화면(메신저·사진 앱) 안에 사진·영상을 띄운다. 지금은 자리만 잡혀 있다
@@ -250,7 +261,7 @@ export type Speaker = keyof typeof SPEAKERS;
  *   afterSfx: true 면 같은 줄의 효과음이 끝나고 0.1초 뒤에 바꾼다 (떨어지는 소리 → 바닥에 봉지)
  */
 export type Cue =
-  | { cut: CutId; hold?: number }
+  | { cut: CutId; hold?: number | "scene"; frame?: 1 | 2 }
   | { cctv: ShotId | null }
   | { fx: FxId }
   | { sfx: SfxId; wait?: boolean; walk?: [Spot, Spot] }
