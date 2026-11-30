@@ -5,6 +5,7 @@
  * - 연결이 끊긴 장면(없는 next)이 없는지
  * - 16가지 유형이 모두 나오는지, 한쪽으로 쏠리지 않는지
  * - 4가지 엔딩 분포
+ * - 공유 카드에서 유형 이름과 설명이 잘리지 않는지
  */
 import { applyChoice, decideType, enterNode, newGame, nextOf, type GameState } from "../src/game/engine.ts";
 import { NODES, START, TYPES } from "../src/game/script.ts";
@@ -60,6 +61,9 @@ const pct = (n: number) => ((n / total) * 100).toFixed(1).padStart(5) + "%";
 console.log(`조합 ${total.toLocaleString()}개\n`);
 console.log("유형 분포");
 for (const t of Object.values(TYPES).sort((a, b) => a.no - b.no)) {
+  if (Array.from(t.name).length > 40 || !t.summary.trim() || Array.from(t.summary).length > 200) {
+    errors.push(`${t.id}: 결과 제목 또는 설명이 공유 카드의 표시 범위를 벗어남`);
+  }
   const n = typeCount.get(t.name) ?? 0;
   console.log(`  ${String(t.no).padStart(2, "0")} ${t.name.padEnd(14, "　")} ${pct(n)} ${"█".repeat(Math.round((n / total) * 100))}`);
 }

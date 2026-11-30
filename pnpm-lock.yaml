@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@wibble-guru/boilerplate':
-        specifier: ^0.1.2
-        version: 0.1.2(preact@11.2.0)(vite@8.3.8)
+        specifier: ^0.1.3
+        version: 0.1.3(preact@11.2.0)(vite@8.3.8)
       preact:
         specifier: ^11.2.0
         version: 11.2.0
@@ -423,8 +423,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@wibble-guru/boilerplate@0.1.2':
-    resolution: {integrity: sha512-gXJcIwDpj4Uzepk1fLiNQ4ftvD16mxvvDHf86OOOnfMCF0iXt3/RM7rcQB9kvhmzM9s7CH1RNYcUEEakmvwC7A==}
+  '@wibble-guru/boilerplate@0.1.3':
+    resolution: {integrity: sha512-nuSezz5gBHsbr0viWEYJtLCiY0dP93L8E6lgEx8W+nzQwSSi8oBv5H5Lz8+akdldZamKwH5DsqXopD061jBUbg==}
     peerDependencies:
       preact: '>=10'
       react: '>=19'
@@ -1109,7 +1109,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@wibble-guru/boilerplate@0.1.2(preact@11.2.0)(vite@8.3.8)':
+  '@wibble-guru/boilerplate@0.1.3(preact@11.2.0)(vite@8.3.8)':
     dependencies:
       vite: 8.3.8
     optionalDependencies:

@@ -307,6 +307,19 @@
   color: var(--ink-2);
 }
 
+.result-overlay {
+  align-items: safe center;
+  overflow-y: auto;
+}
+
+.result-summary {
+  max-width: 42ch;
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
 .dev-note {
   margin: 8px 0 0;
   font: 12px/1.6 ui-monospace, monospace;

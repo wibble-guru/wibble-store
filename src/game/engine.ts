@@ -185,7 +185,14 @@ export function applyChoice(state: GameState, node: SceneNode, choice: Choice): 
 
 // ------------------------------------------------------------------ 성향 유형 (기획서 7·8절)
 
-export type PersonalityType = { no: number; id: string; name: string; combo: string; desc: string };
+export type PersonalityType = {
+  no: number;
+  id: string;
+  name: string;
+  combo: string;
+  desc: string;
+  summary: string;
+};
 
 /**
  * 유형 결정 (기획서 7.4)
