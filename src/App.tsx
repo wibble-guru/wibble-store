@@ -290,6 +290,21 @@ function Play({
     goTo(enterNode(applyChoice(game, node, choice), node), choice.next);
   }
 
+  // 선택지는 키보드 1·2·3·4(숫자패드 포함)로도 고른다
+  useEffect(() => {
+    if (!asking) return;
+    const choices = node.question!.choices;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      const choice = choices[Number(e.key) - 1];
+      if (!choice) return;
+      e.preventDefault();
+      choose(choice);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [asking, node, game]);
+
   // 장면 앞 소리 중에는 비워 두고, 줄 소리를 기다리는 중에는 앞 줄들만 보여 준다
   const shownFrom = listening ? Math.max(0, lineIdx - 3) : Math.max(0, lineIdx - 2);
   const shown = entering ? [] : beats.slice(shownFrom, listening ? lineIdx : lineIdx + 1);

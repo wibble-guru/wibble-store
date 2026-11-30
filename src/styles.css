@@ -134,6 +134,12 @@
   text-align: left;
 }
 
+/* 스페이스·엔터로 대사를 넘길 때 브라우저 포커스 테두리가 뜨지 않게 한다 (진행 표시는 ▼가 맡는다) */
+.lines:focus,
+.lines:focus-visible {
+  outline: none;
+}
+
 .lines.static {
   min-height: 0;
   padding-bottom: 4px;
