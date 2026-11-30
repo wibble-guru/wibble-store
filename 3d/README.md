@@ -115,15 +115,19 @@ python3 postprocess.py
 | 휴대폰 | 검은 판 + 흰 화면 | 검은 스마트폰 (흰 화면은 UI·사진 합성 자리) |
 | 물기·발자국 | 바닥의 납작한 회색 타원 | 얇은 물막, 젖은 발자국 |
 | 처마·보도·횡단보도 | 청록 판, 회색 바닥, 흰 줄 | 비 오는 새벽 거리 (밖으로 나가는 컷만) |
+| 위층·이웃 건물 | 갈색 덩어리, 검은 창, 회색 셔터 | 낡은 상가 건물 위층과 셔터 내린 옆 가게 (`flee-look-back`만) |
 
 ```bash
 cd 3d
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P cuts.py            # 전부 (17장)
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P cuts.py            # 전부 (20장)
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P cuts.py -- q5d-door  # 하나만
 python3 postprocess.py $(ls renders/cuts/*_color.png | sed 's|renders/||; s|_color.png||')
 ```
 
 - 결과: `renders/cuts/<id>.<n>_{color,guide,depth,lines,lines_inv}.png` (1920×1080). 한 장짜리 컷은 `.<n>` 없음
+- `exit-phone`은 계산대 뒤 직원 자리에서 손에 든 휴대폰. `.1` 화면 꺼짐 → `.2` 화면 켜짐(화면 빛이 손을 비춤). 지금 게임에 들어간 `exit-phone` 그림은 이 렌더와 무관한 실사 사진이다
+- `counter-phone`은 계산대 상판에서 떨어진 휴대폰을 줍는 컷. `.1` 계산대 뒤에 서서 내려다봄(위쪽에 연두색 상판 모서리, 발치 바닥에 화면 꺼진 휴대폰) → `.2` 쪼그려 앉아 손으로 들어 올림(화면이 카메라 쪽으로 기울어짐). `.1`과 `.2`는 카메라가 다르다
+- `flee-look-back`은 게임 컷씬이 아니라 매장 밖 배경 가이드다. 도망치다 길 위에서 돌아본 구도(처마 밑 통유리 매장, 위층, 가로등, 횡단보도)
 - 두 장 넘김 컷(`.1` → `.2`)은 카메라가 같으니, `.1`을 먼저 생성하고 `.2`는 `.1` 결과를 바탕으로 바뀐 부분만 인페인팅하면 두 장이 어긋나지 않는다
 - 카메라·소품 위치는 `cuts.py`의 컷 함수에서 고친다 (`aim(x, y, z, yaw, pitch, lens)`)
 - 컷별 생성 프롬프트: 노션 「컷신·효과음 프롬프트 모음」

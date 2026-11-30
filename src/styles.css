@@ -134,6 +134,12 @@
   text-align: left;
 }
 
+/* 스페이스·엔터로 대사를 넘길 때 브라우저 포커스 테두리가 뜨지 않게 한다 (진행 표시는 ▼가 맡는다) */
+.lines:focus,
+.lines:focus-visible {
+  outline: none;
+}
+
 .lines.static {
   min-height: 0;
   padding-bottom: 4px;
@@ -400,6 +406,26 @@
   box-shadow: 0 6px 12px rgb(0 0 0 / 0.6);
 }
 
+/* 휴대폰으로 받은 영상: 모니터 틀 없이 화면 한 칸만 */
+.cctv.bare {
+  width: min(100cqw, 760px, calc(100cqh * 16 / 9));
+}
+
+.phone-feed {
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.55);
+  animation: fade-in 0.2s ease-out;
+}
+
+.phone-feed .screen {
+  grid-template-columns: 1fr;
+}
+
+.phone-feed .cam.on {
+  outline: none;
+}
+
 .screen {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -435,6 +461,13 @@
     repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 0.22) 2px 3px),
     radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.55));
   pointer-events: none;
+}
+
+/* 장면 그림 (src/assets/cctv/): 이미 감시카메라 톤으로 만든 그림이라 색 보정은 가볍게 */
+.feed.shot {
+  background-size: cover;
+  background-position: center;
+  filter: contrast(1.05) brightness(0.92);
 }
 
 .cam:not(.on) .feed {
@@ -525,12 +558,29 @@
 
 /* ---------------------------------------------------------------- 컷씬 (기능 확인용) */
 /* 매장 화면을 덮고, 시각·대사창은 위에 남는다. 그림은 화면을 꽉 채우도록 잘린다 */
+/* 매장 밖 배경 (src/assets/store/outside.webp). 가운데 매장이 세로 화면에서도 남도록 cover */
+.outside-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+  touch-action: none;
+  user-select: none;
+  animation: fade-in 0.4s ease-out;
+}
+
 .cut {
   position: absolute;
   inset: 0;
   background: #000;
   touch-action: none;
   animation: fade-in 0.3s ease-out;
+}
+
+.cut.chained {
+  animation: none;
 }
 
 .cut-frame {

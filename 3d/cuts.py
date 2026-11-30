@@ -55,6 +55,10 @@ C = dict(
     stripe=mat("cut_crosswalk", (0.75, 0.75, 0.72), rough=0.2),
     awning=mat("cut_awning", (0.0, 0.3, 0.29), rough=0.5),
     awning_light=mat("cut_awning_light", (1, 1, 1), emit=(0.92, 0.97, 1.0), emit_strength=8),
+    facade=mat("cut_facade", (0.22, 0.21, 0.2), rough=0.8),          # 건물 외벽
+    window_dark=mat("cut_window_dark", (0.03, 0.035, 0.04), rough=0.05),
+    window_lit=mat("cut_window_lit", (1, 0.85, 0.6), emit=(1.0, 0.8, 0.55), emit_strength=1.5),
+    shutter=mat("cut_shutter", (0.16, 0.17, 0.18), rough=0.6, metal=0.2),
 )
 
 TMP = "cut_tmp"
@@ -185,6 +189,12 @@ def door_open_front():
     # 열린 문짝: 양옆 고정 유리 뒤로 밀려 들어감
     tbox("door_leaf_a", WALL_L - 0.07, WALL_L - 0.05, DOOR_Y[0] - 0.85, DOOR_Y[0] + 0.05, 0.02, 2.4, g)
     tbox("door_leaf_b", WALL_L - 0.07, WALL_L - 0.05, DOOR_Y[1] - 0.05, DOOR_Y[1] + 0.85, 0.02, 2.4, g)
+    street_front()
+
+
+def street_front():
+    """매장 앞 보도·연석·횡단보도·처마와 처마 조명 (문은 건드리지 않음)"""
+    WALL_L = S["WALL_L"]
     tbox("sidewalk", -7.0, WALL_L - 0.05, -20, 40, -0.1, 0.0, C["sidewalk"])
     tbox("curb", -7.15, -7.0, -20, 40, -0.15, 0.0, M["counter_base"])
     for k in range(7):
@@ -279,7 +289,37 @@ def held_phone(p, on):
         o.rotation_euler.x -= math.radians(90)
 
 
-LOCK = (2.5, 2.9, -0.42, -0.08, 0.5, 0.76)                # 날개 아래 선반 위 작은 금고형 분실물 보관함
+COUNTER_PHONE = (0.45, 0.22)                              # 계산대 상판에서 떨어져 직원 쪽 계산대 발치 바닥에 놓인 자리 (계산대 앞면 y 0.4)
+COUNTER_CAM = (0.3, -0.28, 0.85, 3, -52)                 # 계산대 뒤 직원 자리에 쪼그려 앉은 눈높이 (뒤 선반 back_counter 앞)
+
+
+def floor_phone(x, y, z, rz, rx=0.0):
+    """바닥에 떨어진 휴대폰 (화면 꺼짐, 위를 봄)"""
+    ph = tbox("phone", -0.038, 0.038, -0.08, 0.08, 0.0, 0.009, C["phone"])
+    sc = tbox("phone_scr", -0.034, 0.034, -0.074, 0.074, 0.009, 0.01, C["screen_off"])
+    for o in (ph, sc):
+        o.location = (x, y, z)
+        o.rotation_euler = (rx, 0, rz)
+
+
+def counter_phone_1():
+    # 계산대에서 떨어진 휴대폰: 계산대 뒤에 서서 내려다봄. 위쪽에 계산대 상판 모서리, 그 발치 바닥에 비스듬히 놓인 휴대폰
+    hollow_counter()
+    aim(0.3, -0.35, 1.55, 3, -55, lens=22)
+    x, y = COUNTER_PHONE
+    floor_phone(x, y, 0.0, math.radians(-28))
+
+
+def counter_phone_2():
+    # 쪼그려 앉아 휴대폰 아래쪽 끝을 쥐고 바닥에서 들어 올림. 꺼진 화면이 카메라 쪽으로 기울어 있음
+    hollow_counter()
+    aim(*COUNTER_CAM, lens=22)
+    x, y = COUNTER_PHONE
+    floor_phone(x - 0.03, y - 0.22, 0.28, math.radians(-12), rx=math.radians(40))
+    arm("r", Vector((x - 0.04, y - 0.3, 0.23)), side=1)
+
+
+LOCK = (2.5, 2.9, -0.42, -0.08, 0.5, 0.76)               # 날개 아래 선반 위 작은 금고형 분실물 보관함
 
 
 def lockbox(open_):
@@ -367,11 +407,64 @@ def exit_door_2():
         footprint(f"fp_{i}", x, y, math.radians(90), m=C["wet"] if x > S["WALL_L"] else C["wet_out"], s=1.1)
 
 
+def block_around():
+    """매장이 건물 1층으로 보이게: 위층, 양옆 이웃 건물 (멀리서 돌아보는 컷만)"""
+    WALL_L, WALL_R, WALL_BACK, BACK_MAIN, CEIL = S["WALL_L"], S["WALL_R"], S["WALL_BACK"], S["BACK_MAIN"], S["CEIL"]
+    face = C["facade"]
+    # 위층 3개 층. 창문 몇 개만 희미하게 켜짐
+    tbox("upper", WALL_L - 0.3, WALL_R + 3, WALL_BACK - 0.3, BACK_MAIN + 0.3, CEIL, CEIL + 9.0, face)
+    for fl in range(3):
+        z0 = CEIL + 0.9 + fl * 3.0
+        for k, yy in enumerate((0.0, 2.6, 5.2, 7.8, 10.0)):
+            lit = (fl, k) in ((0, 3), (2, 1))
+            tbox(f"win_{fl}_{k}", WALL_L - 0.32, WALL_L - 0.3, yy, yy + 1.4, z0, z0 + 1.3,
+                 C["window_lit"] if lit else C["window_dark"])
+    tbox("sign_band", WALL_L - 0.35, WALL_L - 0.3, WALL_BACK - 0.2, BACK_MAIN + 0.2, 2.75, CEIL + 0.5, C["awning"])
+    # 매장 앞쪽(-y) 이웃: 셔터 내린 가게
+    tbox("nb_front", WALL_L - 0.2, WALL_R + 3, -13.0, WALL_BACK - 0.3, 0.0, 11.0, face)
+    tbox("nb_front_shutter", WALL_L - 0.25, WALL_L - 0.2, -11.5, -2.2, 0.0, 2.6, C["shutter"])
+    # 매장 안쪽(+y) 이웃: 어두운 건물
+    tbox("nb_back", WALL_L - 0.1, WALL_R + 3, BACK_MAIN + 0.3, 24.0, 0.0, 13.0, face)
+    tbox("nb_back_shutter", WALL_L - 0.15, WALL_L - 0.1, 13.0, 21.0, 0.0, 2.6, C["shutter"])
+
+
+def flee_look_back():
+    # 매장 밖으로 도망치다 도로 위에서 뒤돌아봄: 빛나는 통유리 매장이 비스듬히, 비 오는 어두운 거리
+    street_front()
+    block_around()
+    hide("lamp_pole_-2", "lamp_-2")                       # 카메라 바로 앞을 가로막는 가로등
+    aim(-12.0, -5.0, 1.6, 42, 2, lens=28)
+
+
+def point_light(name, loc, watts, color, radius=0.1):
+    ld = bpy.data.lights.new("cut_" + name, "POINT")
+    ld.energy = watts; ld.color = color; ld.shadow_soft_size = radius
+    lo = bpy.data.objects.new(ld.name, ld)
+    lo.location = loc
+    tmp_col().objects.link(lo)
+    return lo
+
+
+def exit_phone(on):
+    # 휴대폰 컷: 계산대 뒤 직원 자리에서 손에 든 휴대폰. 아래로 계산대 상판(POS·호출벨), 너머로 매장 통로.
+    # .1 화면 꺼짐 → .2 화면 켜짐 (화면 빛이 손을 비춤)
+    aim(0.0, -0.2, 1.55, 0, -16, lens=26)
+    held_phone(local(0.0, -0.04, -0.46), on)
+    arm("r", local(0.012, -0.135, -0.47), side=1)
+    if on:
+        point_light("screen_glow", local(0.0, -0.04, -0.4), 1.5, (0.85, 0.92, 1.0), radius=0.06)
+
+
 def exit_reflection(on):
     door_open_front()
     aim(-5.4, 14.0, 1.6, 4, -34, lens=26)
     held_phone(local(0.0, -0.04, -0.36), on)
     arm("r", local(0.01, -0.13, -0.37), side=1)
+
+
+def cctv(x, y, z, yaw, pitch, lens):
+    """천장 감시카메라 가이드 (CCTV 장면 그림의 기준 구도). 사람 없음"""
+    aim(x, y, z, yaw, pitch, lens)
 
 
 CUTS = {
@@ -380,10 +473,19 @@ CUTS = {
     "q2a-under": [q2a_under],
     "q4-phone": [q4_phone_1, q4_phone_2],
     "q4a-lock": [q4a_lock_1, q4a_lock_2],
+    "counter-phone": [counter_phone_1, counter_phone_2],
     "q5d-door": [q5d_door_1, q5d_door_2],
     "go-out": [go_out_1, go_out_2],
     "exit-door": [exit_door_1, exit_door_2],
     "exit-reflection": [lambda: exit_reflection(True), lambda: exit_reflection(False)],
+    "exit-phone": [lambda: exit_phone(False), lambda: exit_phone(True)],
+    "flee-look-back": [flee_look_back],                   # 매장 밖 배경 가이드 (게임 컷씬 아님)
+    # CCTV 기준 구도 (게임 컷씬 아님, src/assets/cctv/ 그림의 가이드)
+    "cctv-cam1": [lambda: cctv(2.3, -0.6, 2.85, -42, -38, 15)],    # 계산대 위: 계산대 상판과 손님 자리, 왼쪽에 출입문
+    "cctv-cam2": [lambda: cctv(3.3, 7.3, 2.85, -168, -30, 16)],     # 과자 진열대 통로
+    "cctv-cam4": [lambda: cctv(-1.9, 0.1, 2.85, -38, -34, 16)],     # 출입문 안쪽: 자동문·매트·문턱
+    "cctv-cam5f": [lambda: cctv(1.1, 4.2, 2.85, -20, -24, 16)],     # 음료 냉장고 앞 통로
+    "cctv-cam5r": [lambda: cctv(3.75, 1.7, 2.25, 90, -18, 16)],      # 화장실 통로와 화장실 문
 }
 
 

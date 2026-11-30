@@ -27,8 +27,9 @@ import {
   type Speaker,
 } from "./game/media";
 import { NODES, START, TYPES } from "./game/script";
-import { CctvMonitor } from "./view/CctvMonitor";
+import { CctvMonitor, preloadShots } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
+import outsideArt from "./assets/store/outside.webp";
 import { PanoramaView, preloadBackdrops } from "./view/PanoramaView";
 import { stopAllAudio } from "./audio";
 import { setListenerYaw, setSpatialCentered } from "./spatial";
@@ -166,15 +167,9 @@ function Play({
     for (const b of beats.slice(0, lineIdx + 1)) for (const c of b.cues) if ("cctv" in c) shot = c.cctv;
     return shot;
   }, [beats, lineIdx]);
-  // 컷씬: 지금 줄까지 마지막으로 나온 컷씬이 hold 줄 안이면 보인다. 장면이 바뀌면 닫힌다
-  const cut = useMemo(() => {
-    for (let i = Math.min(lineIdx, beats.length - 1); i >= 0; i--) {
-      for (const c of beats[i].cues) {
-        if ("cut" in c) return lineIdx < i + (c.hold ?? 1) ? { id: c.cut, at: i } : null;
-      }
-    }
-    return null;
-  }, [beats, lineIdx]);
+  const cut = useMemo(() => cutAt(beats, lineIdx), [beats, lineIdx]);
+  // 바로 앞 줄에도 컷씬이 떠 있었으면 매장 화면을 거치지 않고 바로 바꾼다 (페이드인 없음)
+  const cutChained = useMemo(() => !!cut && cut.at > 0 && cutAt(beats, cut.at - 1) !== null, [beats, cut]);
   // 매장 배경: 이 장면에서 지금 줄까지 마지막 pano 큐. 장면이 바뀌거나 진행이 끝나면 기본 배경으로.
   // afterSfx 큐는 지금 줄의 효과음이 끝난 뒤(soundDone)부터 친다. 줄을 넘기면 바로 친다
   const [soundDone, setSoundDone] = useState<string | null>(null);
@@ -192,6 +187,8 @@ function Play({
   useEffect(() => onBackdrop(backdrop), [backdrop]);
   useEffect(() => () => onBackdrop(null), []);
   useEffect(preloadCuts, []);
+  useEffect(preloadShots, []);
+  useEffect(() => void (new Image().src = outsideArt), []);
   useEffect(preloadBackdrops, []);
   useEffect(preloadSfx, []);
   // 출입문 소리를 미리 받고, 진행이 끝나면(결과·다시 하기) 남은 바깥 빗소리를 끈다
@@ -286,17 +283,34 @@ function Play({
     goTo(enterNode(applyChoice(game, node, choice), node), choice.next);
   }
 
+  // 선택지는 키보드 1·2·3·4(숫자패드 포함)로도 고른다
+  useEffect(() => {
+    if (!asking) return;
+    const choices = node.question!.choices;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      const choice = choices[Number(e.key) - 1];
+      if (!choice) return;
+      e.preventDefault();
+      choose(choice);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [asking, node, game]);
+
   // 장면 앞 소리 중에는 비워 두고, 줄 소리를 기다리는 중에는 앞 줄들만 보여 준다
   const shownFrom = listening ? Math.max(0, lineIdx - 3) : Math.max(0, lineIdx - 2);
   const shown = entering ? [] : beats.slice(shownFrom, listening ? lineIdx : lineIdx + 1);
 
   return (
     <>
-      {cut && <Cutscene key={`${node.id}:${cut.at}`} id={cut.id} />}
+      {/* 매장 밖: 길 건너에서 돌아본 매장 그림 한 장으로 매장 안 파노라마를 덮는다 (시선 돌리기 없음) */}
+      {place === "outside" && <img className="outside-bg" src={outsideArt} alt="" draggable={false} />}
+      {cut && <Cutscene key={`${node.id}:${cut.at}`} id={cut.id} frame={cut.frame} chained={cutChained} />}
       {cctv && <div className="cctv-dim" />}
       {cctv && (
         <div className="cctv-layer" style={{ bottom: `${panelH + 24}px` }}>
-          <CctvMonitor shot={cctv} clock={clock} />
+          <CctvMonitor shot={cctv} clock={clock} bare={place === "outside"} />
         </div>
       )}
 
@@ -312,7 +326,14 @@ function Play({
 
       <section ref={panelRef} className={`panel${asking ? " asking" : ""}`}>
         {!asking ? (
-          <button ref={linesRef} className="lines" onClick={advance} aria-label="다음">
+          <button
+            ref={linesRef}
+            className="lines"
+            onClick={advance}
+            // 엔터를 누르고 있으면 키 반복마다 클릭이 다시 일어난다. 한 번 누를 때 한 줄만 넘긴다
+            onKeyDown={(e) => e.repeat && e.preventDefault()}
+            aria-label="다음"
+          >
             {shown.map((b, i) => (
               <Line key={`${node.id}-${shownFrom + i}`} text={b.text} who={speakerOf(b)} current={i === shown.length - 1} />
             ))}
@@ -347,9 +368,21 @@ function Play({
  * 개발용: 지금 줄에 걸린 연출 큐를 글자로 보여 준다. 컷씬·CCTV 모달·소리가 실제로 붙기 전까지의 자리 표시.
  * 운영 빌드에는 나오지 않는다.
  */
+/** 컷씬: line 줄까지 마지막으로 나온 컷씬이 hold 줄 안이면 보인다. 장면이 바뀌면 닫힌다 */
+function cutAt(beats: Beat[], line: number) {
+  for (let i = Math.min(line, beats.length - 1); i >= 0; i--) {
+    for (const c of beats[i].cues) {
+      if (!("cut" in c)) continue;
+      const hold = c.hold === "scene" ? Infinity : (c.hold ?? 1);
+      return line < i + hold ? { id: c.cut, at: i, frame: c.frame } : null;
+    }
+  }
+  return null;
+}
+
 function CueDebug({ beat, cctv, cut, place }: { beat?: Beat; cctv: ShotId | null; cut: CutId | null; place: Place }) {
   const items: string[] = [];
-  if (place === "outside") items.push("장소: 매장 밖 (실외 배경 없음)");
+  if (place === "outside") items.push("장소: 매장 밖");
   if (cctv) items.push(`CCTV ${SHOTS[cctv].cam} ${SHOTS[cctv].mode} · ${cctv} — ${SHOTS[cctv].desc}`);
   if (cut) items.push(`컷씬 ${cut} — ${CUTS[cut].desc}`);
   for (const c of beat?.cues ?? []) {

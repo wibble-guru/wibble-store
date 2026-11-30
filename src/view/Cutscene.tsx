@@ -1,12 +1,14 @@
 import { useEffect, useState } from "preact/hooks";
-import { CUTS, type CutId } from "../game/media";
+import { CUTS, type CutId, type SfxId } from "../game/media";
+import { playSfx } from "../sfx";
 
 /**
  * 컷씬: 매장 화면을 덮는 1인칭 동작 그림. 대사창·시각은 그 위에 그대로 남는다.
  *
  * 그림은 src/assets/cuts/ 에 컷씬 id 이름으로 넣으면 바로 붙는다 (코드 수정 없음).
  * - `<id>.gif` 한 장 (.webp .png .jpg .avif도 됨): 그대로 보여 준다. 움직이는 GIF·WebP면 그 움직임대로
- * - `<id>.1.webp` + `<id>.2.webp` 두 장: 1번을 SWAP_MS 동안 보여 준 뒤 2번으로 FADE_MS 동안 겹쳐 넘어간다
+ * - `<id>.1.webp` + `<id>.2.webp` 두 장: 1번을 SWAP_MS 동안 보여 준 뒤 2번으로 FADE_MS 동안 겹쳐 넘어간다.
+ *   CUTS의 swapSfx가 있으면 넘어가기 시작할 때 그 효과음을 낸다
  * - 파일이 없으면 빈 화면 두 장으로 같은 넘김을 흉내 낸다 (개발 서버에서는 id·설명이 글자로 뜬다)
  *
  * 화면 비율이 모바일 세로 / PC 16:9로 달라서 그림은 화면을 꽉 채우도록 잘린다(cover).
@@ -45,22 +47,31 @@ export function preloadCuts() {
   for (const urls of Object.values(ART)) for (const url of urls ?? []) if (url) new Image().src = url;
 }
 
-export function Cutscene({ id }: { id: CutId }) {
+/**
+ * frame: 그 번호(1부터)의 그림만 넘김·효과음 없이 바로 보여 준다
+ * chained: 다른 컷씬에 바로 이어서 뜬다. 매장 화면이 비치지 않게 페이드인 없이 바로 보여 준다
+ */
+export function Cutscene({ id, frame, chained }: { id: CutId; frame?: number; chained?: boolean }) {
   const frames = framesOf(id);
   const empty = frames.length === 0;
   const count = empty ? 2 : frames.length;
-  const [step, setStep] = useState(0);
+  const fixed = frame ? Math.min(frame, count) - 1 : null;
+  const [step, setStep] = useState(fixed ?? 0);
 
   useEffect(() => {
-    if (count < 2) return;
-    const t = window.setTimeout(() => setStep(1), SWAP_MS);
+    if (count < 2 || fixed !== null) return;
+    const swapSfx = (CUTS[id] as { swapSfx?: SfxId }).swapSfx;
+    const t = window.setTimeout(() => {
+      setStep(1);
+      if (swapSfx) void playSfx(swapSfx);
+    }, SWAP_MS);
     return () => window.clearTimeout(t);
-  }, [count]);
+  }, [count, id, fixed]);
 
   return (
-    <div className="cut" role="img" aria-label={CUTS[id].desc}>
+    <div className={`cut${chained ? " chained" : ""}`} role="img" aria-label={CUTS[id].desc}>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className={`cut-frame${i <= step ? " on" : ""}${empty ? " empty" : ""}`}>
+        <div key={i} className={`cut-frame${(fixed === null ? i <= step : i === fixed) ? " on" : ""}${empty ? " empty" : ""}`}>
           {empty ? (
             import.meta.env.DEV && (
               <p className="cut-placeholder">
