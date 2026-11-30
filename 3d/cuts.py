@@ -289,7 +289,37 @@ def held_phone(p, on):
         o.rotation_euler.x -= math.radians(90)
 
 
-LOCK = (2.5, 2.9, -0.42, -0.08, 0.5, 0.76)                # 날개 아래 선반 위 작은 금고형 분실물 보관함
+COUNTER_PHONE = (0.45, 0.22)                              # 계산대 상판에서 떨어져 직원 쪽 계산대 발치 바닥에 놓인 자리 (계산대 앞면 y 0.4)
+COUNTER_CAM = (0.3, -0.28, 0.85, 3, -52)                 # 계산대 뒤 직원 자리에 쪼그려 앉은 눈높이 (뒤 선반 back_counter 앞)
+
+
+def floor_phone(x, y, z, rz, rx=0.0):
+    """바닥에 떨어진 휴대폰 (화면 꺼짐, 위를 봄)"""
+    ph = tbox("phone", -0.038, 0.038, -0.08, 0.08, 0.0, 0.009, C["phone"])
+    sc = tbox("phone_scr", -0.034, 0.034, -0.074, 0.074, 0.009, 0.01, C["screen_off"])
+    for o in (ph, sc):
+        o.location = (x, y, z)
+        o.rotation_euler = (rx, 0, rz)
+
+
+def counter_phone_1():
+    # 계산대에서 떨어진 휴대폰: 계산대 뒤에 서서 내려다봄. 위쪽에 계산대 상판 모서리, 그 발치 바닥에 비스듬히 놓인 휴대폰
+    hollow_counter()
+    aim(0.3, -0.35, 1.55, 3, -55, lens=22)
+    x, y = COUNTER_PHONE
+    floor_phone(x, y, 0.0, math.radians(-28))
+
+
+def counter_phone_2():
+    # 쪼그려 앉아 휴대폰 아래쪽 끝을 쥐고 바닥에서 들어 올림. 꺼진 화면이 카메라 쪽으로 기울어 있음
+    hollow_counter()
+    aim(*COUNTER_CAM, lens=22)
+    x, y = COUNTER_PHONE
+    floor_phone(x - 0.03, y - 0.22, 0.28, math.radians(-12), rx=math.radians(40))
+    arm("r", Vector((x - 0.04, y - 0.3, 0.23)), side=1)
+
+
+LOCK = (2.5, 2.9, -0.42, -0.08, 0.5, 0.76)               # 날개 아래 선반 위 작은 금고형 분실물 보관함
 
 
 def lockbox(open_):
@@ -432,18 +462,30 @@ def exit_reflection(on):
     arm("r", local(0.01, -0.13, -0.37), side=1)
 
 
+def cctv(x, y, z, yaw, pitch, lens):
+    """천장 감시카메라 가이드 (CCTV 장면 그림의 기준 구도). 사람 없음"""
+    aim(x, y, z, yaw, pitch, lens)
+
+
 CUTS = {
     "q1-pickup": [q1_pickup_1, q1_pickup_2],
     "q1a-box": [q1a_box_1, q1a_box_2],
     "q2a-under": [q2a_under],
     "q4-phone": [q4_phone_1, q4_phone_2],
     "q4a-lock": [q4a_lock_1, q4a_lock_2],
+    "counter-phone": [counter_phone_1, counter_phone_2],
     "q5d-door": [q5d_door_1, q5d_door_2],
     "go-out": [go_out_1, go_out_2],
     "exit-door": [exit_door_1, exit_door_2],
     "exit-reflection": [lambda: exit_reflection(True), lambda: exit_reflection(False)],
     "exit-phone": [lambda: exit_phone(False), lambda: exit_phone(True)],
     "flee-look-back": [flee_look_back],                   # 매장 밖 배경 가이드 (게임 컷씬 아님)
+    # CCTV 기준 구도 (게임 컷씬 아님, src/assets/cctv/ 그림의 가이드)
+    "cctv-cam1": [lambda: cctv(2.3, -0.6, 2.85, -42, -38, 15)],    # 계산대 위: 계산대 상판과 손님 자리, 왼쪽에 출입문
+    "cctv-cam2": [lambda: cctv(3.3, 7.3, 2.85, -168, -30, 16)],     # 과자 진열대 통로
+    "cctv-cam4": [lambda: cctv(-1.9, 0.1, 2.85, -38, -34, 16)],     # 출입문 안쪽: 자동문·매트·문턱
+    "cctv-cam5f": [lambda: cctv(1.1, 4.2, 2.85, -20, -24, 16)],     # 음료 냉장고 앞 통로
+    "cctv-cam5r": [lambda: cctv(3.75, 1.7, 2.25, 90, -18, 16)],      # 화장실 통로와 화장실 문
 }
 
 
