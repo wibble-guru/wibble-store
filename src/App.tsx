@@ -59,7 +59,7 @@ export function App() {
 
   function finish(state: GameState) {
     const type = decideType(state.scores, state.picks, TYPES);
-    const sent = game.sendResult(type.id);
+    const sent = game.sendResult(type.id, { title: type.name, summary: type.summary });
     // 결과를 보내는 순간 배경음·효과음·출입문 빗소리를 모두 정리한다
     resetDoor();
     stopAllAudio();
@@ -94,7 +94,7 @@ export function App() {
       {phase.kind === "play" && <Play onLook={setLook} onBackdrop={setBackdrop} onFinish={finish} />}
 
       {phase.kind === "result" && (
-        <div className="overlay">
+        <div className="overlay result-overlay">
           <section className="title">
             <p className="eyebrow">근무 종료</p>
             {phase.sent ? (
@@ -105,6 +105,7 @@ export function App() {
                 <p className="hint">
                   {phase.type.combo} · {phase.type.desc}
                 </p>
+                <p className="result-summary">{phase.type.summary}</p>
                 <p className="dev-note">
                   결과 id {phase.type.id} · 엔딩 {phase.state.ending} · P{phase.state.scores.P} T{phase.state.scores.T} A
                   {phase.state.scores.A} S{phase.state.scores.S}
