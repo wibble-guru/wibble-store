@@ -325,7 +325,14 @@ function Play({
 
       <section ref={panelRef} className={`panel${asking ? " asking" : ""}`}>
         {!asking ? (
-          <button ref={linesRef} className="lines" onClick={advance} aria-label="다음">
+          <button
+            ref={linesRef}
+            className="lines"
+            onClick={advance}
+            // 엔터를 누르고 있으면 키 반복마다 클릭이 다시 일어난다. 한 번 누를 때 한 줄만 넘긴다
+            onKeyDown={(e) => e.repeat && e.preventDefault()}
+            aria-label="다음"
+          >
             {shown.map((b, i) => (
               <Line key={`${node.id}-${shownFrom + i}`} text={b.text} who={speakerOf(b)} current={i === shown.length - 1} />
             ))}
