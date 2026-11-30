@@ -67,6 +67,20 @@ export function App() {
     setPhase({ kind: "result", type, state, sent });
   }
 
+  function restart() {
+    setLook(SPOTS.counter);
+    setPhase({ kind: "title" });
+  }
+
+  // 타이틀의 「근무 시작」, 결과의 「다시 하기」도 스페이스·엔터로 누른다
+  useGameKeys((e) => {
+    if (!isConfirm(e)) return false;
+    if (status === "ready" && phase.kind === "title") setPhase({ kind: "play" });
+    else if (phase.kind === "result" && !phase.sent) restart();
+    else return false;
+    return true;
+  });
+
   if (status === "blocked") return <WibbleGate game={game} />;
 
   return (
@@ -113,13 +127,7 @@ export function App() {
                   <br />
                   단독 실행 모드 — 사이트 안에서는 이 결과 id가 사이트로 전달됩니다.
                 </p>
-                <button
-                  className="primary"
-                  onClick={() => {
-                    setLook(SPOTS.counter);
-                    setPhase({ kind: "title" });
-                  }}
-                >
+                <button className="primary" onClick={restart}>
                   다시 하기
                 </button>
               </>
@@ -242,11 +250,6 @@ function Play({
   }, [node.id, lineIdx, entering]);
   const waiting = entering || listening;
   const asking = done && !waiting && !!node.question;
-  // 대사창 버튼에 포커스 (Preact는 React와 달리 마운트 때 autoFocus를 대신 처리해 주지 않는다)
-  const linesRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!asking) linesRef.current?.focus();
-  }, [asking]);
   // CCTV 모니터가 대사창에 가리지 않도록 대사창 높이를 잰다
   const panelRef = useRef<HTMLElement>(null);
   const [panelH, setPanelH] = useState(0);
@@ -283,20 +286,18 @@ function Play({
     goTo(enterNode(applyChoice(game, node, choice), node), choice.next);
   }
 
-  // 선택지는 키보드 1·2·3·4(숫자패드 포함)로도 고른다
-  useEffect(() => {
-    if (!asking) return;
-    const choices = node.question!.choices;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
-      const choice = choices[Number(e.key) - 1];
-      if (!choice) return;
-      e.preventDefault();
-      choose(choice);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [asking, node, game]);
+  // 스페이스·엔터로 대사를 넘기고, 선택지는 1·2·3·4(숫자패드 포함)로 고른다.
+  // 선택지에서는 스페이스·엔터를 가로채지 않는다 (탭으로 고른 선택지 버튼을 엔터로 누를 수 있게)
+  useGameKeys((e) => {
+    if (asking) {
+      const choice = node.question!.choices[Number(e.key) - 1];
+      if (choice) choose(choice);
+      return !!choice;
+    }
+    if (!isConfirm(e)) return false;
+    advance();
+    return true;
+  });
 
   // 장면 앞 소리 중에는 비워 두고, 줄 소리를 기다리는 중에는 앞 줄들만 보여 준다
   const shownFrom = listening ? Math.max(0, lineIdx - 3) : Math.max(0, lineIdx - 2);
@@ -326,14 +327,7 @@ function Play({
 
       <section ref={panelRef} className={`panel${asking ? " asking" : ""}`}>
         {!asking ? (
-          <button
-            ref={linesRef}
-            className="lines"
-            onClick={advance}
-            // 엔터를 누르고 있으면 키 반복마다 클릭이 다시 일어난다. 한 번 누를 때 한 줄만 넘긴다
-            onKeyDown={(e) => e.repeat && e.preventDefault()}
-            aria-label="다음"
-          >
+          <button className="lines" onClick={advance} aria-label="다음">
             {shown.map((b, i) => (
               <Line key={`${node.id}-${shownFrom + i}`} text={b.text} who={speakerOf(b)} current={i === shown.length - 1} />
             ))}
@@ -362,6 +356,36 @@ function Play({
       </section>
     </>
   );
+}
+
+/** 스페이스·엔터 (대사 넘기기, 화면의 주 버튼 누르기) */
+function isConfirm(e: KeyboardEvent) {
+  return e.key === " " || e.key === "Enter";
+}
+
+/**
+ * 게임 전체 키보드 입력. 포커스가 어디 있든 window에서 받는다.
+ * onKey가 true를 돌려주면 그 키의 기본 동작(포커스된 버튼 클릭·스크롤)을 막아 한 번 누를 때 한 번만 반응한다.
+ * 누르고 있을 때의 반복 입력은 무시하고, 스페이스·엔터 반복은 기본 동작도 막는다 (포커스된 버튼이 계속 눌리지 않게).
+ * 한글 조합 중 입력, Ctrl·Cmd·Alt 조합, 글자 입력칸 안의 키는 건드리지 않는다.
+ */
+function useGameKeys(onKey: (e: KeyboardEvent) => boolean) {
+  const latest = useRef(onKey);
+  latest.current = onKey;
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => {
+      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (e.repeat) {
+        if (isConfirm(e)) e.preventDefault();
+        return;
+      }
+      if (latest.current(e)) e.preventDefault();
+    };
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 }
 
 /**
