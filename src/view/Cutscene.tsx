@@ -47,8 +47,11 @@ export function preloadCuts() {
   for (const urls of Object.values(ART)) for (const url of urls ?? []) if (url) new Image().src = url;
 }
 
-/** frame: 그 번호(1부터)의 그림만 넘김·효과음 없이 바로 보여 준다 */
-export function Cutscene({ id, frame }: { id: CutId; frame?: number }) {
+/**
+ * frame: 그 번호(1부터)의 그림만 넘김·효과음 없이 바로 보여 준다
+ * chained: 다른 컷씬에 바로 이어서 뜬다. 매장 화면이 비치지 않게 페이드인 없이 바로 보여 준다
+ */
+export function Cutscene({ id, frame, chained }: { id: CutId; frame?: number; chained?: boolean }) {
   const frames = framesOf(id);
   const empty = frames.length === 0;
   const count = empty ? 2 : frames.length;
@@ -66,7 +69,7 @@ export function Cutscene({ id, frame }: { id: CutId; frame?: number }) {
   }, [count, id, fixed]);
 
   return (
-    <div className="cut" role="img" aria-label={CUTS[id].desc}>
+    <div className={`cut${chained ? " chained" : ""}`} role="img" aria-label={CUTS[id].desc}>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className={`cut-frame${(fixed === null ? i <= step : i === fixed) ? " on" : ""}${empty ? " empty" : ""}`}>
           {empty ? (

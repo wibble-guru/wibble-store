@@ -566,6 +566,10 @@
   animation: fade-in 0.3s ease-out;
 }
 
+.cut.chained {
+  animation: none;
+}
+
 .cut-frame {
   position: absolute;
   inset: 0;

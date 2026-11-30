@@ -166,17 +166,9 @@ function Play({
     for (const b of beats.slice(0, lineIdx + 1)) for (const c of b.cues) if ("cctv" in c) shot = c.cctv;
     return shot;
   }, [beats, lineIdx]);
-  // 컷씬: 지금 줄까지 마지막으로 나온 컷씬이 hold 줄 안이면 보인다. 장면이 바뀌면 닫힌다
-  const cut = useMemo(() => {
-    for (let i = Math.min(lineIdx, beats.length - 1); i >= 0; i--) {
-      for (const c of beats[i].cues) {
-        if (!("cut" in c)) continue;
-        const hold = c.hold === "scene" ? Infinity : (c.hold ?? 1);
-        return lineIdx < i + hold ? { id: c.cut, at: i, frame: c.frame } : null;
-      }
-    }
-    return null;
-  }, [beats, lineIdx]);
+  const cut = useMemo(() => cutAt(beats, lineIdx), [beats, lineIdx]);
+  // 바로 앞 줄에도 컷씬이 떠 있었으면 매장 화면을 거치지 않고 바로 바꾼다 (페이드인 없음)
+  const cutChained = useMemo(() => !!cut && cut.at > 0 && cutAt(beats, cut.at - 1) !== null, [beats, cut]);
   // 매장 배경: 이 장면에서 지금 줄까지 마지막 pano 큐. 장면이 바뀌거나 진행이 끝나면 기본 배경으로.
   // afterSfx 큐는 지금 줄의 효과음이 끝난 뒤(soundDone)부터 친다. 줄을 넘기면 바로 친다
   const [soundDone, setSoundDone] = useState<string | null>(null);
@@ -313,7 +305,7 @@ function Play({
     <>
       {/* 매장 밖: 길 건너에서 돌아본 매장 그림 한 장으로 매장 안 파노라마를 덮는다 (시선 돌리기 없음) */}
       {place === "outside" && <img className="outside-bg" src={outsideArt} alt="" draggable={false} />}
-      {cut && <Cutscene key={`${node.id}:${cut.at}`} id={cut.id} frame={cut.frame} />}
+      {cut && <Cutscene key={`${node.id}:${cut.at}`} id={cut.id} frame={cut.frame} chained={cutChained} />}
       {cctv && <div className="cctv-dim" />}
       {cctv && (
         <div className="cctv-layer" style={{ bottom: `${panelH + 24}px` }}>
@@ -368,6 +360,18 @@ function Play({
  * 개발용: 지금 줄에 걸린 연출 큐를 글자로 보여 준다. 컷씬·CCTV 모달·소리가 실제로 붙기 전까지의 자리 표시.
  * 운영 빌드에는 나오지 않는다.
  */
+/** 컷씬: line 줄까지 마지막으로 나온 컷씬이 hold 줄 안이면 보인다. 장면이 바뀌면 닫힌다 */
+function cutAt(beats: Beat[], line: number) {
+  for (let i = Math.min(line, beats.length - 1); i >= 0; i--) {
+    for (const c of beats[i].cues) {
+      if (!("cut" in c)) continue;
+      const hold = c.hold === "scene" ? Infinity : (c.hold ?? 1);
+      return line < i + hold ? { id: c.cut, at: i, frame: c.frame } : null;
+    }
+  }
+  return null;
+}
+
 function CueDebug({ beat, cctv, cut, place }: { beat?: Beat; cctv: ShotId | null; cut: CutId | null; place: Place }) {
   const items: string[] = [];
   if (place === "outside") items.push("장소: 매장 밖");
