@@ -27,7 +27,7 @@ import {
   type Speaker,
 } from "./game/media";
 import { NODES, START, TYPES } from "./game/script";
-import { CctvMonitor } from "./view/CctvMonitor";
+import { CctvMonitor, preloadShots } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
 import outsideArt from "./assets/store/outside.webp";
 import { PanoramaView, preloadBackdrops } from "./view/PanoramaView";
@@ -194,6 +194,7 @@ function Play({
   useEffect(() => onBackdrop(backdrop), [backdrop]);
   useEffect(() => () => onBackdrop(null), []);
   useEffect(preloadCuts, []);
+  useEffect(preloadShots, []);
   useEffect(() => void (new Image().src = outsideArt), []);
   useEffect(preloadBackdrops, []);
   useEffect(preloadSfx, []);

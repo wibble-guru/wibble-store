@@ -9,9 +9,27 @@ import { PANO } from "./projection";
  *
  * bare: 매장 밖에서 휴대폰으로 받아 보는 영상. 모니터 틀·4분할 없이 그 카메라 화면 한 칸만 띄운다.
  *
- * ※ 기능 확인용. 칸 안의 그림은 CCTV 영상이 생기기 전까지 매장 파노라마를 잘라 흑백으로 쓴다.
- *   영상이 생기면 SHOTS[id].file을 칸에 깐다.
+ * 장면 그림은 src/assets/cctv/ 에 장면 id 이름(`q8-live.webp`)으로 넣으면 지금 장면이 비추는 칸에 깔린다.
+ * 그림이 없는 장면과 나머지 칸은 매장 파노라마를 잘라 흑백으로 쓴다. 시각·REC·CAM 이름은 화면 위 글자로 그린다.
  */
+
+const shotFiles = import.meta.glob<string>("../assets/cctv/*.{webp,png,jpg,jpeg,avif}", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+/** CCTV 장면 id → 그림 주소 */
+const ART: Partial<Record<ShotId, string>> = {};
+for (const [path, url] of Object.entries(shotFiles)) {
+  const id = /\/([^/]+)\.[a-z0-9]+$/i.exec(path)?.[1];
+  if (id && id in SHOTS) ART[id as ShotId] = url;
+  else if (import.meta.env.DEV) console.warn(`[CCTV] ${path}: media.ts SHOTS에 없는 id라서 쓰지 않습니다`);
+}
+
+/** CCTV 장면 그림을 미리 받아 둔다 */
+export function preloadShots() {
+  for (const url of Object.values(ART)) if (url) new Image().src = url;
+}
 
 /** 파노라마에서 각 카메라가 비추는 곳: 가운데 각도(도), 세로 위치(0=위 1=아래), 화각(도) */
 const VIEW: Record<CamId, { deg: number; v: number; span: number }> = {
@@ -64,7 +82,11 @@ export function CctvMonitor({ shot, clock, bare = false }: { shot: ShotId; clock
             const on = id === cam;
             return (
               <div key={id} className={`cam${on ? " on" : ""}${on ? ` ${mode}` : ""}`}>
-                <div className="feed" style={crop(id)} />
+                {on && ART[shot] ? (
+                  <div className="feed shot" style={{ backgroundImage: `url(${ART[shot]})` }} />
+                ) : (
+                  <div className="feed" style={crop(id)} />
+                )}
                 <span className="cam-time">
                   {clock}:{String(((on ? secs : 0) % 60 + 60) % 60).padStart(2, "0")}
                 </span>
