@@ -354,6 +354,11 @@
   animation: fade-in 0.25s ease-out;
 }
 
+/* 꺼질 때 (App.tsx CCTV_CLOSE_MS = 0.22s 동안 더 그린다) */
+.cctv-dim.closing {
+  animation: cctv-fade-out 0.22s ease-in forwards;
+}
+
 .cctv-layer {
   position: absolute;
   top: max(60px, calc(env(safe-area-inset-top) + 48px));
@@ -369,6 +374,113 @@
 .cctv {
   /* 모니터 전체 높이 ≈ 화면 높이 × 1.3 (베젤 + 받침대) */
   width: min(100cqw, 760px, calc(100cqh / 1.3 * 16 / 9));
+}
+
+/* 전원 버튼: 모니터 아래 베젤 오른쪽 (휴대폰 영상은 화면 오른쪽 아래). 모달 레이어는 포인터를 통과시키므로 버튼만 받는다 */
+.cctv-power {
+  position: absolute;
+  right: 2.2%;
+  bottom: 0;
+  translate: 0 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px 0 10px;
+  border: 1px solid #5a5552;
+  border-radius: 15px;
+  background: linear-gradient(#2a2725, #121110);
+  color: #d9e4e0;
+  font: 700 12px / 1 ui-monospace, "SF Mono", Menlo, monospace;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.5);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.cctv-power:hover,
+.cctv-power:focus-visible {
+  border-color: var(--lamp);
+  color: #fff;
+}
+
+.cctv-power:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: 2px;
+}
+
+.cctv-power .led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4cff7a;
+  box-shadow: 0 0 6px #4cff7a;
+}
+
+.cctv.closing .cctv-power .led {
+  background: #3a2a20;
+  box-shadow: none;
+}
+
+.phone-feed .cctv-power {
+  right: 8px;
+  bottom: 8px;
+  translate: none;
+}
+
+/* 매장 화면 속 CCTV 모니터 (PanoramaView, projection.ts MONITOR): 누를 수 있을 때 은은한 빛, 마우스를 올리면 진하게 */
+.monitor-spot {
+  position: absolute;
+  border-radius: 3px;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px rgb(232 211 74 / 0.35),
+    0 0 12px 2px rgb(232 211 74 / 0.18);
+  animation: spot-breathe 2.6s ease-in-out infinite;
+}
+
+.pano.monitor-hover {
+  cursor: pointer;
+}
+
+.pano.monitor-hover .monitor-spot {
+  animation: none;
+  box-shadow:
+    0 0 0 2px rgb(232 211 74 / 0.9),
+    0 0 18px 4px rgb(232 211 74 / 0.45);
+}
+
+/* 키보드·화면 읽기용 「CCTV 보기」: 모니터 바로 위에 붙어 따라다닌다 */
+.monitor-open {
+  position: absolute;
+  translate: -50% -100%;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgb(232 211 74 / 0.55);
+  border-radius: 14px;
+  background: rgb(11 26 28 / 0.72);
+  color: var(--lamp);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.monitor-open:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: 2px;
+}
+
+/* WebGL이 없으면 모니터 자리를 모르므로 오른쪽에 고정 */
+.monitor-open.static {
+  top: 42%;
+  right: 12px;
+  translate: none;
+}
+
+.monitor-spot[hidden],
+.monitor-open[hidden] {
+  display: none;
 }
 
 .monitor {
@@ -412,6 +524,7 @@
 }
 
 .phone-feed {
+  position: relative;
   border-radius: 6px;
   overflow: hidden;
   box-shadow: 0 18px 40px rgb(0 0 0 / 0.55);
@@ -477,6 +590,76 @@
 
 .cam:not(.on) .feed {
   filter: grayscale(1) contrast(1.1) brightness(0.38);
+}
+
+/* 대기 화면 (src/assets/cctv/idle/<CAM>.jpg): 빈 매장 실시간. 이미 감시카메라 톤이라 색 보정은 가볍게.
+ * 장면 칸이 따로 강조돼 있으면 나머지 대기 화면은 조금 어둡게 */
+.cam:not(.on) .feed.plate {
+  background-size: cover;
+  background-position: center;
+  filter: contrast(1.05) brightness(0.88);
+  animation: idle-flicker 7.3s steps(1) infinite;
+}
+
+.screen.has-on .cam:not(.on) .feed.plate {
+  filter: contrast(1.05) brightness(0.62);
+}
+
+/* 칸마다 깜빡임 박자를 어긋나게 */
+.cam:nth-child(2) .feed.plate {
+  animation-duration: 9.1s;
+  animation-delay: -3s;
+}
+.cam:nth-child(3) .feed.plate {
+  animation-duration: 6.4s;
+  animation-delay: -1.2s;
+}
+.cam:nth-child(4) .feed.plate {
+  animation-duration: 8.2s;
+  animation-delay: -5s;
+}
+
+/* 녹화 잡음: 작은 잡음 무늬를 큰 판에 깔고 판을 띄엄띄엄 옮긴다 (transform만 움직여 가볍다) */
+.cam .noise {
+  position: absolute;
+  inset: -50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.07;
+  pointer-events: none;
+  animation: noise-shift 0.6s steps(1) infinite;
+}
+
+/* 화면이 바뀐 칸만 짧게 끊긴다 (모달이 열린 뒤 다음 cctv 큐) */
+.feed.cut {
+  animation: feed-cut 0.18s steps(3);
+}
+
+.cam.on .feed.cut {
+  animation:
+    feed-cut 0.18s steps(3),
+    feed-jitter 3.2s steps(1) infinite;
+}
+
+.cam.rewind .feed.cut {
+  animation:
+    feed-cut 0.18s steps(3),
+    feed-rewind 0.22s steps(2) infinite;
+}
+
+.cam:not(.on) .feed.plate.cut {
+  animation:
+    feed-cut 0.18s steps(3),
+    idle-flicker 7.3s steps(1) infinite;
+}
+
+/* 꺼질 때: 화면이 가로줄로 접히며 모니터가 사라진다 */
+.cctv.closing .monitor,
+.cctv.closing .phone-feed {
+  animation: cctv-fade-out 0.22s ease-in forwards;
+}
+
+.cctv.closing .screen {
+  animation: crt-off 0.18s ease-in forwards;
 }
 
 .cam.on {
@@ -551,13 +734,89 @@
   }
 }
 
+@keyframes cctv-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes crt-off {
+  60% {
+    transform: scaleY(0.04);
+    filter: brightness(2.5);
+  }
+  to {
+    transform: scale(0.4, 0.01);
+    filter: brightness(3);
+    opacity: 0;
+  }
+}
+
+@keyframes feed-cut {
+  0% {
+    transform: translateX(-3%) skewX(-6deg);
+    filter: brightness(2) contrast(1.8) grayscale(1);
+  }
+  50% {
+    transform: translateY(4%);
+    filter: brightness(0.3);
+  }
+}
+
+@keyframes idle-flicker {
+  0%,
+  96% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0.82;
+  }
+  98% {
+    opacity: 0.95;
+    transform: translateY(0.6%);
+  }
+}
+
+@keyframes noise-shift {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-13%, 7%);
+  }
+  40% {
+    transform: translate(9%, -11%);
+  }
+  60% {
+    transform: translate(-6%, -4%);
+  }
+  80% {
+    transform: translate(12%, 10%);
+  }
+}
+
+@keyframes spot-breathe {
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(232 211 74 / 0.55),
+      0 0 16px 3px rgb(232 211 74 / 0.3);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cctv-dim,
   .monitor,
+  .phone-feed,
   .cam.on .feed,
   .cam.rewind .feed,
-  .cam.live .cam-mode {
-    animation: none;
+  .cam.live .cam-mode,
+  .cam .feed.plate,
+  .cam .feed.cut,
+  .cam .noise,
+  .monitor-spot,
+  .cctv.closing .screen {
+    /* 위의 .cam.on .feed.cut 같은 더 구체적인 규칙까지 끈다 */
+    animation: none !important;
   }
 }
 
@@ -649,9 +908,12 @@
   }
 }
 
-/* ---------------------------------------------------------------- 휴대폰 화면 (기능 확인용) */
+/* ---------------------------------------------------------------- 휴대폰 화면 */
 /* photo 큐 (view/PhoneScreen.tsx). 매장 화면·컷씬·CCTV 위, 시각과 대사창 사이에 세로 휴대폰 하나.
- * bottom은 App.tsx가 대사창 높이에 맞춰 넣는다 (CCTV 모달과 같은 방식). 최종 디자인은 Figma에서 확정한 뒤 이 절만 바꾼다 */
+ * bottom은 App.tsx가 대사창 높이에 맞춰 넣는다 (CCTV 모달과 같은 방식).
+ * 틀은 사진마다 고른 정면 목업 PNG(src/assets/phone/: 주인공 휴대폰 iphone-6.png 594×1200, 주운 휴대폰 galaxy-s8.png 546×1200,
+ * 화면 자리가 투명)를 위에 덮고, 화면 내용(.phone-screen)을 그 아래 화면 자리에 깐다.
+ * 틀마다 다른 값(PNG 크기 → --frame-w·--frame-h, 화면 자리 위치·모서리)은 PhoneScreen.tsx의 FRAMES에서 인라인으로 넣는다 */
 .phone-layer {
   position: absolute;
   top: max(60px, calc(env(safe-area-inset-top) + 48px));
@@ -665,24 +927,46 @@
 }
 
 .phone {
-  /* 세로 휴대폰 비율, 남은 높이에 맞춘다 */
-  width: min(100cqw, 300px, calc(100cqh * 9 / 19));
-  aspect-ratio: 9 / 19;
-  padding: 3%;
-  border-radius: 24px;
-  background: #0d1112;
-  box-shadow: inset 0 0 0 1px #3a4446, 0 18px 40px rgb(0 0 0 / 0.55);
-  animation: fade-in 0.25s ease-out;
+  /* 틀 그림 비율로, 남은 높이(최대 681px = S8을 310px 너비로 띄울 때의 높이)에 맞춘다.
+   * 아이폰 6은 S8보다 키에 비해 넓어서 높이로 맞춘다 — 두 틀이 같은 높이로 뜨고 좁은 화면에서는 너비(100cqw)가 먼저 막는다 */
+  --frame-w: 546;
+  --frame-h: 1200;
+  position: relative;
+  width: min(100cqw, calc(min(100cqh, 681px) * var(--frame-w) / var(--frame-h)));
+  aspect-ratio: var(--frame-w) / var(--frame-h);
+  /* 그림자는 틀이 아니라 휴대폰 전체(틀 + 화면)에 — 틀에 주면 베젤 그림자가 화면 안으로 떨어진다 */
+  filter: drop-shadow(0 14px 22px rgb(0 0 0 / 0.6)) drop-shadow(0 2px 4px rgb(0 0 0 / 0.5));
+  /* 손에 든 휴대폰을 들어 보이듯 살짝 올라오며 나타난다 */
+  animation: phone-raise 0.4s cubic-bezier(0.2, 0.8, 0.25, 1) both;
 }
 
-.phone-screen {
+@keyframes phone-raise {
+  from {
+    opacity: 0;
+    transform: translateY(7%) scale(0.97);
+  }
+}
+
+/* 틀: 화면 자리가 투명한 PNG를 맨 위에 덮는다 */
+.phone-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   height: 100%;
-  border-radius: 16px;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 화면 자리: 위치(left·top·width·height)와 모서리(border-radius)는 틀마다 PhoneScreen.tsx FRAMES 값이 인라인으로 들어온다.
+ * 잰 화면 자리보다 조금 넓혀 베젤 밑으로 들어가게 해서 틈이 나지 않는다 */
+.phone-screen {
+  position: absolute;
   overflow: hidden;
   background: #000;
 }
 
-/* 사진은 잘리지 않게 화면 안에 맞춘다 (가로 사진·영상도 그대로) */
+/* 사진은 잘리지 않게 검은 화면 안에 맞춘다 (S8에서는 안드로이드 사진 보기처럼 9:16 사진의 위아래가 검게 남고,
+ * 아이폰 6에서는 화면 상자가 정확히 9:16이라 꽉 찬다) */
 .phone-screen img {
   display: block;
   width: 100%;

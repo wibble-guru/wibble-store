@@ -76,3 +76,58 @@ export const STOPS = {
     { name: "CCTV", deg: 87 },
   ],
 };
+
+/**
+ * 계산대 오른쪽 날개 위 CCTV 모니터 자리 (pano.webp 픽셀, 2016×780). 바꿔 끼우는 배경(pano_<id>.webp)도 같은 구도라 그대로 맞는다.
+ * - screen: 모니터 틀(베젤). 화면 위 테두리 빛을 여기에 맞춘다
+ * - hit: 누르면 CCTV 모달이 열리는 범위. 받침대까지 + 손가락으로 누르기 쉽게 사방 여유
+ * 가운데 x 1739 ≈ 경도 87° (engine.ts SPOTS.cctv)
+ */
+export const MONITOR = {
+  screen: { x0: 1695, x1: 1783, y0: 401, y1: 466 },
+  hit: { x0: 1686, x1: 1792, y0: 392, y1: 492 },
+};
+export const PANO_PX = { w: 2016, h: 780 };
+
+/**
+ * 화면 픽셀(캔버스 픽셀, 왼쪽 위 기준) → 파노라마 그림 좌표 (u, t: 0~1, 왼쪽 위 기준). FRAG와 같은 수식.
+ * yaw는 라디안. 파노라마 밖이면 null
+ */
+export function screenToPano(px: number, py: number, w: number, g: Geometry, yaw: number, d: number) {
+  const x = (px - w / 2) / g.f;
+  const y = (g.cy - py) / g.f;
+  const k = (x * x) / ((d + 1) * (d + 1));
+  const dscr = k * k * d * d - (k + 1) * (k * d * d - 1);
+  const clon = (-k * d + Math.sqrt(Math.max(dscr, 0))) / (k + 1);
+  const S = (d + 1) / (d + clon);
+  const lon = Math.atan2(x, S * clon) + yaw;
+  const v = y / S;
+  const u = (lon - PANO.uMin) / (PANO.uMax - PANO.uMin);
+  const t = (PANO.vTop - v) / (PANO.vTop + PANO.vBot);
+  return u < 0 || u > 1 || t < 0 || t > 1 ? null : { u, t };
+}
+
+/** 파노라마 그림 좌표 (u, t) → 화면 픽셀 (캔버스 픽셀). screenToPano의 역. 보는 방향 뒤쪽이면 null */
+export function panoToScreen(u: number, t: number, w: number, g: Geometry, yaw: number, d: number) {
+  const lon = PANO.uMin + u * (PANO.uMax - PANO.uMin) - yaw;
+  const v = PANO.vTop - t * (PANO.vTop + PANO.vBot);
+  const c = Math.cos(lon);
+  if (d + c <= 0.05) return null;
+  const S = (d + 1) / (d + c);
+  return { x: w / 2 + g.f * S * Math.sin(lon), y: g.cy - g.f * S * v };
+}
+
+/** 파노라마 픽셀 사각형 → 화면 위 사각형 (네 모서리와 변 가운데를 투영한 바깥 상자, 캔버스 픽셀). 뒤쪽이면 null */
+export function panoRectOnScreen(r: { x0: number; x1: number; y0: number; y1: number }, w: number, g: Geometry, yaw: number, d: number) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const px of [r.x0, (r.x0 + r.x1) / 2, r.x1])
+    for (const py of [r.y0, (r.y0 + r.y1) / 2, r.y1]) {
+      const p = panoToScreen(px / PANO_PX.w, py / PANO_PX.h, w, g, yaw, d);
+      if (!p) return null;
+      x0 = Math.min(x0, p.x);
+      x1 = Math.max(x1, p.x);
+      y0 = Math.min(y0, p.y);
+      y1 = Math.max(y1, p.y);
+    }
+  return { x0, x1, y0, y1 };
+}

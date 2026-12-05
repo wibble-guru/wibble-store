@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { CAMS, SHOTS, type CamId, type ShotId } from "../game/media";
 import pano from "../assets/store/pano.webp";
 import { PANO } from "./projection";
@@ -8,15 +8,24 @@ import { playSfx } from "../sfx";
 
 /**
  * CCTV 모달: 모니터 하나에 4분할(시안 순서 CAM1 CAM2 / CAM5 CAM4).
- * 지금 장면이 비추는 칸을 강조하고 영상 상태(실시간·되돌려 보기·되감기·저장)를 표시한다.
+ * 장면(shot)이 있으면 그 카메라 칸을 강조하고 영상 상태(실시간·되돌려 보기·되감기·저장)를 표시한다.
+ * 나머지 칸과, 장면 없이 플레이어가 모니터를 눌러 켠 경우(shot = null)의 네 칸은 각 카메라의 실시간 대기 화면(빈 매장)이다.
  *
- * bare: 매장 밖에서 휴대폰으로 받아 보는 영상. 모니터 틀·4분할 없이 그 카메라 화면 한 칸만 띄운다.
+ * bare: 매장 밖에서 휴대폰으로 받아 보는 영상. 모니터 틀·4분할 없이 그 카메라 화면 한 칸만 띄운다 (shot이 있어야 한다).
  *
- * 장면 그림은 src/assets/cctv/ 에 장면 id 이름(`q8-live.webp`)으로 넣으면 지금 장면이 비추는 칸에 깔린다.
- * 그림이 없는 장면과 나머지 칸은 매장 파노라마를 잘라 흑백으로 쓴다. 시각·REC·CAM 이름은 화면 위 글자로 그린다.
+ * 그림:
+ * - 장면 그림: src/assets/cctv/<장면 id>.webp|png|jpg… → 지금 장면이 비추는 칸
+ * - 대기 화면: src/assets/cctv/idle/<CAM>.jpg… (CAM1 CAM2 CAM4 CAM5) → 나머지 칸·장면 그림이 없는 칸
+ * - 둘 다 없으면 매장 파노라마를 잘라 흑백으로 쓴다. 시각·REC·CAM 이름은 화면 위 글자로 그린다.
  *
- * 소리: 열릴 때 cctv-on, 닫힐 때 cctv-off, 열려 있는 동안 환경음 cctv-noise (useModalSound). 파일이 없으면 조용하다.
+ * 화면이 바뀔 때(같은 모달에서 다음 cctv 큐): 모달·모니터는 그대로 두고 바뀐 칸의 그림만 짧게 끊겨 바뀐다(.feed.cut).
+ * 켜짐·꺼짐 애니메이션은 모달이 실제로 열리고 닫힐 때만 (closing = 닫히는 중, App.tsx가 잠깐 더 그린다).
+ *
+ * 소리: 열릴 때 cctv-on, 닫힐 때(closing이 되거나 사라질 때) cctv-off, 열려 있는 동안 환경음 cctv-noise (useModalSound).
+ * 파일이 없으면 조용하다.
  */
+
+const urlOf = (path: string) => /\/([^/]+)\.[a-z0-9]+$/i.exec(path)?.[1];
 
 const shotFiles = import.meta.glob<string>("../assets/cctv/*.{webp,png,jpg,jpeg,avif}", {
   eager: true,
@@ -26,17 +35,30 @@ const shotFiles = import.meta.glob<string>("../assets/cctv/*.{webp,png,jpg,jpeg,
 /** CCTV 장면 id → 그림 주소 */
 const ART: Partial<Record<ShotId, string>> = {};
 for (const [path, url] of Object.entries(shotFiles)) {
-  const id = /\/([^/]+)\.[a-z0-9]+$/i.exec(path)?.[1];
+  const id = urlOf(path);
   if (id && id in SHOTS) ART[id as ShotId] = url;
   else if (import.meta.env.DEV) console.warn(`[CCTV] ${path}: media.ts SHOTS에 없는 id라서 쓰지 않습니다`);
 }
 
-/** CCTV 장면 그림을 미리 받아 둔다 */
-export function preloadShots() {
-  for (const url of Object.values(ART)) if (url) new Image().src = url;
+const idleFiles = import.meta.glob<string>("../assets/cctv/idle/*.{webp,png,jpg,jpeg,avif}", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+/** 카메라 → 대기 화면(빈 매장) 그림 주소 */
+const IDLE: Partial<Record<CamId, string>> = {};
+for (const [path, url] of Object.entries(idleFiles)) {
+  const id = urlOf(path);
+  if (id && id in CAMS) IDLE[id as CamId] = url;
+  else if (import.meta.env.DEV) console.warn(`[CCTV] ${path}: media.ts CAMS에 없는 카메라라서 쓰지 않습니다`);
 }
 
-/** 파노라마에서 각 카메라가 비추는 곳: 가운데 각도(도), 세로 위치(0=위 1=아래), 화각(도) */
+/** CCTV 장면 그림·대기 화면을 미리 받아 둔다 */
+export function preloadShots() {
+  for (const url of [...Object.values(ART), ...Object.values(IDLE)]) if (url) new Image().src = url;
+}
+
+/** 파노라마에서 각 카메라가 비추는 곳: 가운데 각도(도), 세로 위치(0=위 1=아래), 화각(도). 대기 화면 그림이 없을 때만 쓴다 */
 const VIEW: Record<CamId, { deg: number; v: number; span: number }> = {
   CAM1: { deg: -5, v: 0.8, span: 80 },
   CAM2: { deg: 22, v: 0.52, span: 46 },
@@ -75,45 +97,88 @@ function crop(cam: CamId) {
   };
 }
 
-export function CctvMonitor({ shot, clock, bare = false }: { shot: ShotId; clock: string; bare?: boolean }) {
-  const { cam, mode } = SHOTS[shot];
-  useModalSound();
-  const secs = useTicker(mode === "live" || mode === "replay" ? 1 : mode === "rewind" ? -7 : 0);
+const pad = (n: number) => String(((n % 60) + 60) % 60).padStart(2, "0");
+
+export function CctvMonitor({
+  shot,
+  clock,
+  bare = false,
+  closing = false,
+  onClose,
+}: {
+  /** 지금 장면. null = 장면 없이 켠 대기 화면 (네 칸 모두 실시간) */
+  shot: ShotId | null;
+  clock: string;
+  bare?: boolean;
+  /** 닫히는 중 (꺼짐 애니메이션) */
+  closing?: boolean;
+  /** 전원 버튼 */
+  onClose: () => void;
+}) {
+  const active = shot ? SHOTS[shot] : null;
+  const cam = active?.cam ?? null;
+  const mode = active?.mode ?? "live";
+  useModalSound(!closing);
+  // 실시간 칸(대기 화면·live 장면)은 모달이 열린 뒤로 같이 흐르고, 되돌려 보는 장면은 장면마다 0초부터
+  const liveSecs = useTicker(1);
+  const shotSecs = useTicker(mode === "replay" ? 1 : mode === "rewind" ? -7 : 0, shot);
+  // 처음 열릴 때 같이 그려진 칸은 켜짐 애니메이션만, 그 뒤에 바뀐 칸만 짧게 끊긴다
+  const opened = useRef(false);
+  useEffect(() => void (opened.current = true), []);
+
+  if (bare && !cam) return null;
+  const tiles = bare ? [cam!] : ORDER;
+  const label = active ? `CCTV ${cam} ${MODE[mode]} — ${CAMS[cam!]}` : "CCTV 실시간 4분할 — 빈 매장";
 
   return (
-    <div className={`cctv${bare ? " bare" : ""}`} role="img" aria-label={`CCTV ${cam} ${MODE[mode]} — ${CAMS[cam]}`}>
-      <div className={bare ? "phone-feed" : "monitor"} key={shot}>
-        <div className="screen">
-          {(bare ? [cam] : ORDER).map((id) => {
+    <div className={`cctv${bare ? " bare" : ""}${closing ? " closing" : ""}`}>
+      <div className={bare ? "phone-feed" : "monitor"} key={bare ? "phone" : "monitor"}>
+        <div className={`screen${cam ? " has-on" : ""}`} role="img" aria-label={label}>
+          {tiles.map((id) => {
             const on = id === cam;
+            const tileShot = on ? shot : null;
+            const secs = on && mode !== "live" ? shotSecs : liveSecs;
             return (
-              <div key={id} className={`cam${on ? " on" : ""}${on ? ` ${mode}` : ""}`}>
-                {on && ART[shot] ? (
-                  <div className="feed shot" style={{ backgroundImage: `url(${ART[shot]})` }} />
-                ) : (
-                  <div className="feed" style={crop(id)} />
-                )}
+              <div key={id} className={`cam${on ? ` on ${mode}` : " idle live"}`}>
+                <Feed key={tileShot ?? "idle"} cam={id} shot={tileShot} cut={opened.current} />
+                <i className="noise" />
                 <span className="cam-time">
-                  {clock}:{String(((on ? secs : 0) % 60 + 60) % 60).padStart(2, "0")}
+                  {clock}:{pad(secs)}
                 </span>
-                {on && <span className="cam-mode">{MODE[mode]}</span>}
+                <span className="cam-mode">{on ? MODE[mode] : MODE.live}</span>
                 <span className="cam-label">{id}</span>
               </div>
             );
           })}
         </div>
+        <button className="cctv-power" onClick={onClose} disabled={closing} data-native-keys aria-label="CCTV 끄기">
+          <span className="led" aria-hidden="true" />
+          <span aria-hidden="true">⏻ 끄기</span>
+        </button>
       </div>
     </div>
   );
 }
 
+/** 칸 하나의 화면. 장면 그림 → 대기 화면 → 파노라마 잘라 쓰기 순. cut이면 생길 때 짧게 끊긴다 (모달이 열린 뒤 바뀐 칸) */
+function Feed({ cam, shot, cut }: { cam: CamId; shot: ShotId | null; cut: boolean }) {
+  const [glitch] = useState(cut);
+  const art = shot && ART[shot];
+  const plate = !art && IDLE[cam];
+  const cls = `feed${art ? " shot" : plate ? " plate" : ""}${glitch ? " cut" : ""}`;
+  const style = art || plate ? { backgroundImage: `url(${art || plate})` } : crop(cam);
+  return <div className={cls} style={style} />;
+}
+
 /**
  * 모달이 열릴 때 cctv-on, 닫힐 때 cctv-off를 내고, 열려 있는 동안 녹화 잡음(AMB cctv-noise)을 깐다.
+ * on: 열려 있음 (닫히는 애니메이션 중에는 false라서 그때 꺼짐 소리가 난다).
  * 화면(shot)만 바뀔 때는 모달이 그대로 있으므로 아무 소리도 내지 않는다.
  * 결과 전송으로 모든 소리가 정리된 뒤(soundEpoch가 바뀐 뒤) 닫히는 것이면 cctv-off를 내지 않는다.
  */
-function useModalSound() {
+function useModalSound(on: boolean) {
   useEffect(() => {
+    if (!on) return;
     const epoch = soundEpoch();
     void playSfx("cctv-on");
     setCctvAmbience(true);
@@ -121,17 +186,17 @@ function useModalSound() {
       setCctvAmbience(false);
       if (epoch === soundEpoch()) void playSfx("cctv-off");
     };
-  }, []);
+  }, [on]);
 }
 
-/** 초 단위 시계. step 만큼 1초마다 더한다(되감기는 음수) */
-function useTicker(step: number) {
+/** 초 단위 시계. step 만큼 1초마다 더한다(되감기는 음수). reset이 바뀌면 0초부터 */
+function useTicker(step: number, reset?: unknown) {
   const [n, setN] = useState(0);
   useEffect(() => {
     setN(0);
     if (!step) return;
     const t = window.setInterval(() => setN((x) => x + step), step < 0 ? 140 : 1000);
     return () => window.clearInterval(t);
-  }, [step]);
+  }, [step, reset]);
   return n;
 }

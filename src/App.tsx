@@ -64,6 +64,8 @@ export function App() {
   const [backdrop, setBackdrop] = useState<BackdropId | null>(null);
   // 매장 화면 위에 떠 있는 연출 (fx 큐)
   const [fx, setFx] = useState<readonly FxId[]>([]);
+  // 매장 화면의 CCTV 모니터를 눌렀을 때 (Play가 모달을 켤 수 있을 때만 넣어 준다)
+  const [onMonitor, setOnMonitor] = useState<(() => void) | null>(null);
   // 배경음은 결과 전까지만. 다시 하기로 타이틀에 돌아오면 다시 켠다
   const over = phase.kind === "result";
   useEffect(() => (over ? undefined : startBgm()), [over]);
@@ -96,7 +98,7 @@ export function App() {
 
   return (
     <main className="game">
-      <PanoramaView backdrop={backdrop} fx={fx} lookDeg={look} onYaw={setListenerYaw} />
+      <PanoramaView backdrop={backdrop} fx={fx} lookDeg={look} onYaw={setListenerYaw} onMonitor={onMonitor ?? undefined} />
 
       {status === "connecting" && (
         <div className="overlay">
@@ -117,7 +119,9 @@ export function App() {
         </div>
       )}
 
-      {phase.kind === "play" && <Play onLook={setLook} onBackdrop={setBackdrop} onFx={setFx} onFinish={finish} />}
+      {phase.kind === "play" && (
+        <Play onLook={setLook} onBackdrop={setBackdrop} onFx={setFx} onMonitor={(fn) => setOnMonitor(() => fn)} onFinish={finish} />
+      )}
 
       {phase.kind === "result" && (
         <div className="overlay result-overlay">
@@ -154,17 +158,37 @@ export function App() {
 
 /** pano 큐의 afterSfx: 효과음이 끝나고 배경을 바꾸기까지 */
 const BACKDROP_AFTER_SFX_MS = 100;
+/** CCTV 모달 꺼짐 애니메이션 (styles.css .cctv.closing 과 맞춘다) */
+const CCTV_CLOSE_MS = 220;
+
+/**
+ * 닫힐 때 애니메이션을 위해 ms 동안 더 그린다. mounted = 그릴지, closing = 닫히는 중.
+ * 닫히는 중에 다시 열리면 그대로 열린 상태로 돌아간다. 동작 줄이기 설정이면 바로 사라진다
+ */
+function usePresence(open: boolean, ms: number) {
+  const [shown, setShown] = useState(open);
+  useEffect(() => {
+    if (open) return setShown(true);
+    const wait = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
+    const t = window.setTimeout(() => setShown(false), wait);
+    return () => window.clearTimeout(t);
+  }, [open, ms]);
+  return { mounted: open || shown, closing: !open && shown };
+}
 
 /** 장면 진행: 대사를 한 줄씩 넘기고, 끝나면 선택지 또는 다음 장면 */
 function Play({
   onLook,
   onBackdrop,
   onFx,
+  onMonitor,
   onFinish,
 }: {
   onLook: (deg: number) => void;
   onBackdrop: (id: BackdropId | null) => void;
   onFx: (ids: readonly FxId[]) => void;
+  /** 매장 화면의 CCTV 모니터를 눌렀을 때 할 일. null = 지금은 못 누름 */
+  onMonitor: (fn: (() => void) | null) => void;
   onFinish: (s: GameState) => void;
 }) {
   const [game, setGame] = useState(() => newGame(START));
@@ -182,11 +206,14 @@ function Play({
   const beats = useMemo(() => resolveLines(node.lines, game.vars), [node, game.vars]);
   const lines = beats.map((b) => b.text);
   const done = lineIdx >= lines.length - 1;
-  // CCTV 모달: 이 장면에서 지금 줄까지 마지막으로 연 화면. 장면이 바뀌면 닫힌다
-  const cctv = useMemo(() => {
+  // CCTV 큐: 이 장면에서 지금 줄까지 마지막 cctv 큐의 화면과 그 줄 (null 큐 포함, 없으면 at = -1). 장면이 바뀌면 처음부터
+  const cctvCue = useMemo(() => {
     let shot: ShotId | null = null;
-    for (const b of beats.slice(0, lineIdx + 1)) for (const c of b.cues) if ("cctv" in c) shot = c.cctv;
-    return shot;
+    let at = -1;
+    beats.slice(0, lineIdx + 1).forEach((b, i) => {
+      for (const c of b.cues) if ("cctv" in c) [shot, at] = [c.cctv, i];
+    });
+    return { shot: shot as ShotId | null, at };
   }, [beats, lineIdx]);
   // 환경음 (src/amb.ts): 장소 기본 + 이 장면에서 지금 줄까지 나온 amb 큐. 장면이 바뀌면 풀리고, 진행이 끝나면 끈다
   const ambs = beats.slice(0, lineIdx + 1).flatMap((b) => b.cues.flatMap((c) => ("amb" in c ? [c.amb] : [])));
@@ -197,6 +224,29 @@ function Play({
   const cutChained = useMemo(() => !!cut && cut.at > 0 && cutAt(beats, cut.at - 1) !== null, [beats, cut]);
   // 휴대폰 화면: cut과 같은 hold 규칙. photo: null 이면 닫고, 장면이 바뀌면 닫힌다
   const photo = useMemo(() => photoAt(beats, lineIdx), [beats, lineIdx]);
+  // CCTV 모달이 열려 있는지 (규칙은 media.ts Cue의 cctv 설명).
+  // cctvKey = 지금 CCTV 큐 상태 (장면 + 마지막 cctv 큐 줄). 새 큐·null 큐·장면 전환마다 바뀐다.
+  // - 큐에 화면이 있으면 연다. 플레이어가 끄면(cctvClosed = 그때의 cctvKey) 다음 cctv 큐까지 닫아 둔다
+  // - 플레이어가 모니터를 눌러 켜면(cctvManual = 그때의 cctvKey) 지금 화면을, 화면이 없으면 대기 화면을 보여 준다.
+  //   다음 cctv 큐·null 큐·장면 전환이 오면 이 켬은 풀리고 큐를 따른다
+  const cctvKey = `${node.id}:${cctvCue.at}`;
+  const [cctvClosed, setCctvClosed] = useState<string | null>(null);
+  const [cctvManual, setCctvManual] = useState<string | null>(null);
+  const cctvOpen = cctvManual === cctvKey || (!!cctvCue.shot && cctvClosed !== cctvKey);
+  const closeCctv = () => {
+    setCctvClosed(cctvKey);
+    setCctvManual(null);
+  };
+  // 닫힐 때 꺼짐 애니메이션 동안 마지막 화면을 그대로 그린다
+  const cctvShown = usePresence(cctvOpen, CCTV_CLOSE_MS);
+  const lastShot = useRef<ShotId | null>(null);
+  if (cctvOpen) lastShot.current = cctvCue.shot;
+  // 매장 화면의 모니터: 매장 안, 모달이 닫혀 있고 컷씬이 덮지 않을 때만 누를 수 있다 (매장 밖은 모니터가 없다)
+  const canOpenCctv = place === "inside" && !cctvShown.mounted && !cut;
+  const openCctvRef = useRef(() => {});
+  openCctvRef.current = () => setCctvManual(cctvKey);
+  useEffect(() => onMonitor(canOpenCctv ? () => openCctvRef.current() : null), [canOpenCctv]);
+  useEffect(() => () => onMonitor(null), []);
   // 매장 배경: 이 장면에서 지금 줄까지 마지막 pano 큐. 장면이 바뀌거나 진행이 끝나면 기본 배경으로.
   // afterSfx 큐는 지금 줄의 효과음이 끝난 뒤(soundDone)부터 친다. 줄을 넘기면 바로 친다
   const [soundDone, setSoundDone] = useState<string | null>(null);
@@ -319,7 +369,12 @@ function Play({
 
   // 스페이스·엔터로 대사를 넘기고, 선택지는 1·2·3·4(숫자패드 포함)로 고른다.
   // 선택지에서는 스페이스·엔터를 가로채지 않는다 (탭으로 고른 선택지 버튼을 엔터로 누를 수 있게)
+  // Esc로 CCTV 모달을 끈다
   useGameKeys((e) => {
+    if (e.key === "Escape" && cctvOpen) {
+      closeCctv();
+      return true;
+    }
     if (asking) {
       const choice = node.question!.choices[Number(e.key) - 1];
       if (choice) choose(choice);
@@ -339,10 +394,17 @@ function Play({
       {/* 매장 밖: 길 건너에서 돌아본 매장 그림 한 장으로 매장 안 파노라마를 덮는다 (시선 돌리기 없음) */}
       {place === "outside" && <img className="outside-bg" src={outsideArt} alt="" draggable={false} />}
       {cut && <Cutscene key={`${node.id}:${cut.at}`} id={cut.id} frame={cut.frame} chained={cutChained} />}
-      {cctv && <div className="cctv-dim" />}
-      {cctv && (
+      {/* CCTV 모달: 다음 cctv 큐로 화면만 바뀔 때는 그대로 두고(다시 마운트하지 않음) 바뀐 칸만 바뀐다 */}
+      {cctvShown.mounted && <div className={`cctv-dim${cctvShown.closing ? " closing" : ""}`} />}
+      {cctvShown.mounted && (
         <div className="cctv-layer" style={{ bottom: `${panelH + 24}px` }}>
-          <CctvMonitor shot={cctv} clock={clock} bare={place === "outside"} />
+          <CctvMonitor
+            shot={cctvOpen ? cctvCue.shot : lastShot.current}
+            clock={clock}
+            bare={place === "outside"}
+            closing={cctvShown.closing}
+            onClose={closeCctv}
+          />
         </div>
       )}
       {photo && (
@@ -360,7 +422,10 @@ function Play({
       </header>
 
       {import.meta.env.DEV && (
-        <CueDebug beat={entering ? undefined : beats[lineIdx]} cctv={cctv} cut={cut?.id ?? null} photo={photo?.id ?? null} place={place} fx={fx} ambs={ambs} />
+        <CueDebug
+          beat={entering ? undefined : beats[lineIdx]}
+          cctv={{ shot: cctvCue.shot, open: cctvOpen, manual: cctvManual === cctvKey }}
+          cut={cut?.id ?? null} photo={photo?.id ?? null} place={place} fx={fx} ambs={ambs} />
       )}
 
       <section ref={panelRef} className={`panel${asking ? " asking" : ""}`}>
@@ -415,6 +480,8 @@ function useGameKeys(onKey: (e: KeyboardEvent) => boolean) {
       if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target;
       if (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      // 매장 화면의 「CCTV 보기」·모달의 전원 버튼에 포커스가 있으면 스페이스·엔터는 그 버튼을 누른다 (대사를 넘기지 않음)
+      if (isConfirm(e) && t instanceof HTMLElement && t.closest("[data-native-keys]")) return;
       if (e.repeat) {
         if (isConfirm(e)) e.preventDefault();
         return;
@@ -465,7 +532,8 @@ function CueDebug({
   ambs,
 }: {
   beat?: Beat;
-  cctv: ShotId | null;
+  /** shot = 지금 큐의 화면, open = 모달이 열려 있음, manual = 플레이어가 모니터를 눌러 켬 */
+  cctv: { shot: ShotId | null; open: boolean; manual: boolean };
   cut: CutId | null;
   photo: PhotoId | null;
   place: Place;
@@ -474,14 +542,19 @@ function CueDebug({
 }) {
   const items: string[] = [];
   if (place === "outside") items.push("장소: 매장 밖");
-  if (cctv) items.push(`CCTV ${SHOTS[cctv].cam} ${SHOTS[cctv].mode} · ${cctv} — ${SHOTS[cctv].desc}`);
+  const { shot } = cctv;
+  if (shot)
+    items.push(
+      `CCTV ${SHOTS[shot].cam} ${SHOTS[shot].mode} · ${shot} — ${SHOTS[shot].desc}${cctv.open ? (cctv.manual ? " (플레이어가 다시 켬)" : "") : " (플레이어가 끔)"}`,
+    );
+  else if (cctv.open) items.push("CCTV 대기 화면 (플레이어가 켬, 네 칸 실시간)");
   if (cut) items.push(`컷씬 ${cut} — ${CUTS[cut].desc}`);
   if (photo) items.push(`휴대폰 화면 ${photo} — ${PHOTOS[photo].desc}`);
   // 떠 있는 연출 전부 (fx 큐는 다음 줄·장면에도 남는다). 그림이 없으면 화면에는 안 나온다
   if (fx.length)
     items.push(`연출 ${fx.map((id) => (fxArt(id) ? id : `${id} (그림 없음)`)).join(" · ")}${place === "outside" ? " — 매장 밖이라 안 보임" : ""}`);
   // 지금 깔린 환경음: 장소 기본 + 이 장면의 amb 큐 (+ CCTV 모달이 열려 있으면 cctv-noise). 파일이 없으면 소리는 안 난다
-  const ambOn = [...PLACE_AMB[place], ...ambs, ...(cctv ? (["cctv-noise"] as const) : [])];
+  const ambOn = [...PLACE_AMB[place], ...ambs, ...(cctv.open ? (["cctv-noise"] as const) : [])];
   items.push(`환경음 ${ambOn.map((id) => ((AMB[id] as { file?: string }).file ? id : `${id} (파일 없음)`)).join(" · ")}`);
   for (const c of beat?.cues ?? []) {
     if ("cut" in c || "photo" in c || "fx" in c) continue;
