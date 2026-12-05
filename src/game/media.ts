@@ -269,7 +269,7 @@ export type SfxId = keyof typeof SFX;
  * door-open처럼 열림 → 빗소리 → 닫힘이 한 파일에 든 트랙이면 그 끝, 닫힘만 든 트랙(door-close)이면 닫힘이 끝날 때가 기준이다
  */
 export const DOOR_SFX: readonly SfxId[] = ["door-chime", "door-open", "door-open-dry", "door-close", "door-close-dry"];
-/** 자동문 그림을 문 소리가 끝나기 몇 초 전에 닫힌 그림으로 바꾸기 시작할지 */
+/** 자동문 그림을 문 소리가 끝나기 몇 초 전에 닫힌 그림으로 바꾸기 시작할지. 끝 = 파일 끝의 무음을 뺀, 소리가 들리는 끝 */
 export const DOOR_CLOSE_LEAD = 0.7;
 
 // ------------------------------------------------------------------ 환경음 (반복)
