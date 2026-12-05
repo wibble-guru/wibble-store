@@ -6,7 +6,7 @@
  * 그림·소리 파일이 생기면 해당 항목의 file 칸을 채운다.
  * 어느 장면에서 쓰이는지는 `pnpm cues`가 docs/CUES.md 로 뽑아 준다.
  *
- * 컷씬·CCTV 모달·휴대폰 화면의 디자인은 Figma에서 확정한 뒤 만든다. 지금은 자리만 잡아 둔다.
+ * 컷씬·CCTV 모달·휴대폰 화면의 최종 디자인은 Figma에서 확정한 뒤 만든다. 지금은 기능 확인용 틀만 있다.
  */
 import type { Spot } from "./engine";
 
@@ -108,7 +108,12 @@ export type ShotId = keyof typeof SHOTS;
 
 // ------------------------------------------------------------------ 휴대폰 사진·영상 화면
 
-/** 메신저·사진 앱 안에 들어가는 그림. 휴대폰 화면 디자인은 Figma에서 확정한 뒤 만든다 */
+/**
+ * 메신저·사진 앱 안에 들어가는 그림. 매장 화면 위에 휴대폰 틀로 띄운다 (view/PhoneScreen.tsx).
+ * 그림은 file 칸 대신 src/assets/photos/ 에 id 이름(`q4-photo.webp`, .png .jpg .avif .gif도 됨)으로 넣으면 바로 붙는다.
+ * 영상(-video)도 지금은 그림 한 장으로 보여 준다. 움직임이 필요하면 움직이는 GIF·WebP로 넣는다.
+ * 파일이 없으면 어두운 빈 화면. 휴대폰 틀의 최종 디자인은 Figma에서 확정한 뒤 바꾼다
+ */
 export const PHOTOS = {
   "q1d-photo": { desc: "(Q1-D) 점장에게 보낸 과자 진열대 사진. 통로 끝 냉장고 유리 앞에 사람 어깨 같은 흐릿한 얼룩" },
   "q2d-video": { desc: "(Q2-D) 카운터 아래를 찍은 영상. 전선과 박스뿐, 아무도 없다" },
@@ -123,22 +128,55 @@ export type PhotoId = keyof typeof PHOTOS;
 
 // ------------------------------------------------------------------ 매장 화면 위 연출 (배경은 그대로, 위에 얹는 그림·움직임)
 
+/**
+ * 그림은 file 칸 대신 src/assets/fx/<id>.webp (또는 .png) 로 넣으면 바로 붙는다 (view/PanoramaView.tsx).
+ * pano.webp와 같은 240° 원통형 구도·크기(2016×780)의 **배경이 투명한** 그림이고, 연출이 있는 자리만 칠한다
+ * (3D 가이드 렌더나 pano.webp 위에 겹쳐 그리면 자리가 맞는다). 매장 배경에 겹친 한 장을 원근 보정하므로 시선을 돌려도 제자리에 붙어 있다.
+ * 여러 개가 함께 떠 있으면 이 목록 순서대로 겹친다(뒤에 있는 것이 위). 파일이 없으면 아무것도 그리지 않는다.
+ *
+ * slot: 같은 slot의 연출이 새로 나오면 앞의 것을 대신한다 (안내판 세움 → 밀림 → 쓰러짐처럼 같은 물건의 다른 상태)
+ */
+type Fx = Entry & { slot?: string };
+
 export const FX = {
   "can-burst": { desc: "음료 냉장고 유리 안쪽에 터진 탄산 거품이 흘러내림" },
-  handprint: { desc: "거품 사이 유리 안쪽에 남은 다섯 갈래 손가락 자국 (손바닥 부분은 거의 없음)" },
-  "finger-slide": { desc: "가장 긴 손가락 자국이 아래로 늘어나 있고 그 자국만 위쪽이 깨끗이 지워져 있음 (사진 비교 컷. 움직이는 모습은 보여주지 않음)" },
-  "sign-fridge": { desc: "냉장고 앞 사용 중지 안내판" },
-  "sign-moved": { desc: "안내판이 옆으로 조금 옮겨져 있음" },
-  "sign-fallen": { desc: "안내판이 바닥에 쓰러져 있음" },
+  handprint: { slot: "fridge-hand", desc: "거품 사이 유리 안쪽에 남은 다섯 갈래 손가락 자국 (손바닥 부분은 거의 없음)" },
+  "finger-slide": {
+    slot: "fridge-hand",
+    desc: "가장 긴 손가락 자국이 아래로 늘어나 있고 그 자국만 위쪽이 깨끗이 지워져 있음 (사진 비교 컷. 움직이는 모습은 보여주지 않음). handprint를 대신한다",
+  },
+  "sign-fridge": { slot: "fridge-sign", desc: "냉장고 앞 사용 중지 안내판" },
+  "sign-moved": { slot: "fridge-sign", desc: "안내판이 옆으로 조금 옮겨져 있음" },
+  "sign-fallen": { slot: "fridge-sign", desc: "안내판이 바닥에 쓰러져 있음" },
   "water-door": { desc: "화장실 문 아래로 물이 조금씩 흘러나옴" },
-  footprint: { desc: "화장실 앞, 바깥쪽을 향한 젖은 발자국 하나" },
-  "footprint-door": { desc: "출입문 근처의 같은 젖은 발자국" },
+  footprint: { slot: "footprint", desc: "화장실 앞, 바깥쪽을 향한 젖은 발자국 하나" },
+  "footprint-door": { slot: "footprint", desc: "출입문 근처의 같은 젖은 발자국" },
   "sign-restroom": { desc: "화장실 통로 사용 중지 안내판" },
   "wet-floor-door": { desc: "매트에는 손님들이 묻혀 온 빗물 얼룩. 그와 이어지지 않고 매트에서 한 걸음 떨어진 마른 타일에서 시작해 매장 안쪽으로 난 젖은 자국" },
   "door-stuck": { desc: "자동문이 닫히지 않고 열려 있음" },
   "sensor-on": { desc: "자동문 위 센서 불이 켜짐" },
-} satisfies Record<string, Entry>;
+} satisfies Record<string, Fx>;
 export type FxId = keyof typeof FX;
+
+/**
+ * 떠 있던 연출(active)에 fx 큐를 차례로 적용한다. 규칙은 아래 Cue 설명의 fx.
+ * 바뀐 것이 없으면 받은 배열을 그대로 돌려준다
+ */
+export function applyFx(active: readonly FxId[], cues: readonly Cue[]): readonly FxId[] {
+  const slot = (id: FxId) => (FX as Record<FxId, Fx>)[id].slot;
+  let out = active;
+  for (const c of cues) {
+    if (!("fx" in c)) continue;
+    if (c.fx === null) {
+      out = [];
+      continue;
+    }
+    const id = c.fx;
+    const kept = out.filter((x) => x !== id && !(slot(id) && slot(x) === slot(id)));
+    out = c.off ? kept : [...kept, id];
+  }
+  return out;
+}
 
 // ------------------------------------------------------------------ 매장 배경 바꿔 끼우기
 
@@ -205,7 +243,7 @@ export const SFX = {
     steps: [0.215, 1.135, 1.955, 2.885, 3.705, 4.64],
   },
   "sensor-beep": { source: "library", side: "left", desc: "출입 센서 감지음" },
-  // CCTV 모달: 열기·닫기 소리(cctv-on, cctv-off)는 모달이 알아서 낸다
+  // CCTV 모달: 열기·닫기 소리(cctv-on, cctv-off)는 모달이 알아서 낸다 (view/CctvMonitor.tsx). 화면만 바뀔 때는 안 낸다
   "cctv-on": { source: "library", desc: "CCTV 모니터 켜짐 (모달 열림)" },
   "cctv-rewind": { source: "library", desc: "녹화 영상 되감기" },
   "cctv-save": { source: "library", desc: "화면 저장 비프음" },
@@ -215,14 +253,30 @@ export type SfxId = keyof typeof SFX;
 
 // ------------------------------------------------------------------ 환경음 (반복)
 
+/**
+ * file 칸 = public/soundTrack/ 안의 파일 이름. 채워진 환경음만 끊김 없이(크로스페이드) 반복한다 (src/amb.ts).
+ * 장소 기본(PLACE_AMB)은 장소가 바뀔 때 크로스페이드로 바뀌고, amb 큐는 그 위에 장면이 바뀔 때까지 겹친다.
+ * cctv-noise는 CCTV 모달이 열려 있는 동안 모달이 알아서 튼다.
+ *
+ * 빗소리 겹침 규칙: 배경음 rain.wav(bgm.ts)는 지금 장소의 빗소리(rain-in / rain-out)가 실제로 나기 시작하면 잦아든다.
+ * 문 너머 바깥 빗소리(door.ts)는 매장 밖에서 rain-out이 나는 동안 잦아든다. file이 없으면 지금처럼 그대로 난다.
+ */
+type Ambience = Sound & {
+  /**
+   * 이 환경음이 나는 동안 장소 기본 환경음과 배경음(bgm.ts)을 이 배율로 낮춘다 (0 = 끈다).
+   * 이 환경음의 file이 있을 때만 낮춘다
+   */
+  duck?: number;
+};
+
 export const AMB = {
   store: { source: "library", desc: "형광등 웅웅 + 냉장고 컴프레서. 매장 안 기본" },
   "rain-in": { source: "library", desc: "유리 너머 빗소리. 매장 안 기본" },
-  "fridge-only": { source: "library", desc: "다른 소리가 빠지고 냉장고 작동음만 (TRANSITION-01)" },
+  "fridge-only": { source: "library", desc: "다른 소리가 빠지고 냉장고 작동음만 (TRANSITION-01)", duck: 0 },
   "rain-out": { source: "library", desc: "바깥 빗소리, 젖은 길. 매장 밖 기본" },
   street: { source: "record", desc: "새벽 거리 (가능하면 실제 편의점 앞 현장 녹음)" },
-  "cctv-noise": { source: "library", desc: "녹화 영상 잡음. CCTV 모달이 열려 있는 동안, 매장 소리는 낮춘다" },
-} satisfies Record<string, Sound>;
+  "cctv-noise": { source: "library", desc: "녹화 영상 잡음. CCTV 모달이 열려 있는 동안, 매장 소리는 낮춘다", duck: 0.4 },
+} satisfies Record<string, Ambience>;
 export type AmbId = keyof typeof AMB;
 
 /** 장소별 기본 환경음 */
@@ -250,8 +304,11 @@ export type Speaker = keyof typeof SPEAKERS;
  *   hold: "scene" 이면 장면 끝까지(그 사이 다른 컷씬이 나오면 그쪽으로 바뀐다).
  *   frame: N 이면 두 장짜리 중 N번 그림만 넘김·효과음 없이 바로 보여 준다 (앞 장면의 컷씬을 이어 갈 때, 화면이 다시 꺼질 때)
  * - cctv: 모달을 열거나 장면을 바꾼다. null 이면 닫는다. 장면(노드)이 바뀌면 자동으로 닫힌다
- * - amb: 장소 기본 환경음 위에 덧씌운다. 장면이 바뀌면 풀린다
- * - photo: 휴대폰 화면(메신저·사진 앱) 안에 사진·영상을 띄운다. 지금은 자리만 잡혀 있다
+ * - amb: 장소 기본 환경음 위에 덧씌운다. 장면이 바뀌면 풀린다 (src/amb.ts)
+ * - photo: 매장 화면(컷씬·CCTV 모달 위) 위에 휴대폰 화면(메신저·사진 앱)을 띄우고 그 안에 사진·영상을 보여 준다.
+ *   cut과 같은 규칙: hold = 이 대사부터 몇 줄 동안 보일지 (기본 1), "scene" 이면 장면 끝까지.
+ *   그 사이 다른 photo가 나오면 그쪽으로 바뀌고, photo: null 이면 바로 닫는다. 장면이 바뀌면 닫힌다.
+ *   (사진을 보는 동안 hold로 잡고, 휴대폰을 내려놓거나 실제 매장을 보는 줄에서 끝나게 둔다)
  * - who: 바로 다음 대사를 말하는 사람. 대사창에 이름표로 붙는다
  * - door: 출입문이 열리고 닫힌다. 문 소리와 문 너머 바깥 빗소리를 크로스페이드로 묶어 낸다 (src/door.ts).
  *   open 하면 빗소리가 장면이 바뀌어도 계속 이어지다가 close 때 잦아든다. close가 없으면 진행이 끝날 때까지.
@@ -261,16 +318,21 @@ export type Speaker = keyof typeof SPEAKERS;
  * - sfx에 walk: [출발, 도착]을 주면 걸음(SFX의 steps)마다 소리 위치를 출발 → 도착으로 옮기고
  *   시선도 걷는 사람을 따라 돌린다. 매장 안 장면에서만 쓴다
  * - clock: 장면 중간에 화면 위 시각을 바꾼다 (시간 경과 몽타주, END-WAIT의 05:59)
+ * - fx: 매장 화면 위에 연출(FX)을 얹는다. 시선을 돌려도 매장의 제자리에 붙어 있다. 한 번 뜨면 다음 줄·다음 장면에도 남는다
+ *   (Q3의 거품·손자국이 Q3-A~D에서도, Q5의 문 아래 물이 Q5-A~D에서도 보이도록).
+ *   같은 slot의 연출이 나오면 앞의 것을 대신하고(sign-fridge → sign-moved → sign-fallen, handprint → finger-slide),
+ *   새 장(chapter가 있는 장면)이 시작되면 모두 사라진다. off: true 면 그 연출만 지우고, fx: null 이면 모두 지운다.
+ *   매장 밖 장면에서는 outside.webp가 덮어서 보이지 않는다. CCTV 화면에는 넣지 않는다
  * - pano: 매장 배경을 BACKDROPS의 그림으로 바꿔 끼운다(짧은 디졸브). null 이면 기본 배경. 장면이 바뀌면 기본 배경으로 돌아온다.
  *   afterSfx: true 면 같은 줄의 효과음이 끝나고 0.1초 뒤에 바꾼다 (떨어지는 소리 → 바닥에 봉지)
  */
 export type Cue =
   | { cut: CutId; hold?: number | "scene"; frame?: 1 | 2 }
   | { cctv: ShotId | null }
-  | { fx: FxId }
+  | { fx: FxId | null; off?: true }
   | { sfx: SfxId; wait?: boolean; walk?: [Spot, Spot] }
   | { amb: AmbId }
-  | { photo: PhotoId }
+  | { photo: PhotoId | null; hold?: number | "scene" }
   | { who: Speaker }
   | { door: "open" | "close" }
   | { clock: string }

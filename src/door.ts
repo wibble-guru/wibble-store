@@ -13,8 +13,12 @@
  * (닫히는 문 소리가 필요하면 대본에 { sfx: "door-close" }를 따로 둔다).
  * 문이 열려 있는 동안(open ~ close) 빗소리는 장면이 바뀌어도 계속 반복된다.
  * close가 없으면 장면 진행이 끝날 때(결과 화면)까지 이어지다가 잦아든다.
+ *
+ * 매장 밖에서 환경음 rain-out(amb.ts)이 실제로 나는 동안에는 문 너머 빗소리를 잦아들게 한다
+ * (밖에 나와 있으면 rain-out이 곧 바깥 빗소리라 두 겹이 된다). 매장 안에서는 rain-in 위에 그대로 겹친다.
  */
-import { FADE_OUT, audioContext, crossfadeLoop, loadBuffer, playBuffer, soundEpoch } from "./audio";
+import { FADE_OUT, audioContext, crossfadeLoop, loadBuffer, playBuffer, rampTo, soundEpoch } from "./audio";
+import type { AmbId } from "./game/media";
 import { busFor } from "./spatial";
 
 const FILES = {
@@ -57,12 +61,35 @@ function enqueue(run: (b: Buffers) => void) {
     .catch((err) => console.warn("[door] 출입문 소리를 불러오지 못했습니다", err));
 }
 
-function gain(value: number): GainNode {
+/** 이 환경음 중 하나가 실제로 나는 동안 문 너머 빗소리는 잦아든다 */
+const YIELDS_TO: AmbId[] = ["rain-out"];
+/** 문 너머 빗소리(rain-start, rain, rain-end)가 모두 지나가는 단계. 잦아들 때 여기만 줄인다 */
+let rainBus: GainNode | null = null;
+let yielded = false;
+
+function rainBusNode(): GainNode {
+  if (!rainBus) {
+    rainBus = audioContext().createGain();
+    rainBus.gain.value = yielded ? 0 : 1;
+    rainBus.connect(busFor("left"));
+  }
+  return rainBus;
+}
+
+/** 환경음이 바뀔 때 amb.ts가 부른다. playing = 지금 실제로 나는 환경음 */
+export function setDoorMix(playing: ReadonlySet<AmbId>, fade: number) {
+  const next = YIELDS_TO.some((id) => playing.has(id));
+  if (next === yielded) return;
+  yielded = next;
+  if (rainBus) rampTo(rainBus.gain, next ? 0 : 1, fade);
+}
+
+function gain(value: number, rainSound = false): GainNode {
   const ctx = audioContext();
   const g = ctx.createGain();
   g.gain.value = value;
   // 문 소리와 문 너머 빗소리는 출입문 쪽(왼쪽)에 고정
-  g.connect(busFor("left"));
+  g.connect(rainSound ? rainBusNode() : busFor("left"));
   return g;
 }
 
@@ -77,7 +104,7 @@ export function openDoor() {
     if (rain) return; // 이미 열려 있다
     const t = audioContext().currentTime;
     playBuffer(b.open, gain(DOOR_VOLUME), t);
-    const out = gain(RAIN_VOLUME);
+    const out = gain(RAIN_VOLUME, true);
     const xf = Math.min(CROSSFADE, b.rainStart.duration * 0.45);
     const head = playBuffer(b.rainStart, out, t, { out: xf });
     const loop = crossfadeLoop(b.rain, out, xf, t + b.rainStart.duration - xf);
@@ -102,7 +129,7 @@ export function closeDoor() {
     out.gain.setValueCurveAtTime(FADE_OUT, t, xf);
     stop(t + xf);
     window.setTimeout(() => out.disconnect(), (xf + 0.2) * 1000);
-    playBuffer(b.rainEnd, gain(RAIN_VOLUME), t, { in: xf });
+    playBuffer(b.rainEnd, gain(RAIN_VOLUME, true), t, { in: xf });
   });
 }
 
