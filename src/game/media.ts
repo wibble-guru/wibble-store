@@ -41,7 +41,9 @@ type Sound = Entry & {
 type Cut = Entry & { swapSfx?: SfxId };
 
 export const CUTS = {
-  "q1d-send": { desc: "계산대 뒤에서 내 휴대폰(실버 아이폰 6)을 들고 진열대 쪽을 찍어 점장에게 보낸다. 화면은 비워 두고 사진·메신저 화면 합성 자리" },
+  "q1d-send": {
+    desc: "계산대 뒤에서 내 휴대폰(실버 아이폰 6)을 들고 진열대 쪽을 찍어 점장에게 보낸다. 1번: 화면에 방금 찍은 통로 사진(q1d-photo 합성). 2번: 그 사진을 확대한 화면 — 통로 끝 냉장고 유리 앞의 흐릿한 얼룩",
+  },
   "q1a-box": { desc: "과자 두 봉지를 계산대 아래 검수함에 넣고 뚜껑을 닫는다" },
   "q2a-under": { desc: "직원 쪽에서 계산대 아래를 살핀다. 전선·박스 사이, 통로 가까운 바닥에 물방울 세 개" },
   "q4-floor": { desc: "계산대 아래 직원 쪽 바닥에 화면이 꺼진 검은 휴대폰이 떨어져 있다. 위로 연두색 계산대 상판" },
@@ -124,7 +126,10 @@ export type PhoneDevice = "iphone6" | "s8";
 type Photo = Entry & { device?: PhoneDevice };
 
 export const PHOTOS = {
-  "q1d-photo": { device: "iphone6", desc: "(Q1-D) 점장에게 보낸 과자 진열대 사진. 통로 끝 냉장고 유리 앞에 사람 어깨 같은 흐릿한 얼룩" },
+  "q1d-photo": {
+    device: "iphone6",
+    desc: "(Q1-D) 점장에게 보낸 과자 진열대 사진. 통로 끝 냉장고 유리 앞에 사람 어깨 같은 흐릿한 얼룩. 휴대폰 화면으로 띄우지 않고 컷씬 q1d-send 두 장의 휴대폰 화면에 합성해 쓴다 (원본 보관용)",
+  },
   "q2d-video": { device: "iphone6", desc: "(Q2-D) 카운터 아래를 찍은 영상. 전선과 박스뿐, 아무도 없다" },
   "q4-photo": { device: "s8", desc: "(Q4) 주운 휴대폰 속 사진. 계산대 아래 바닥에서 올려다본 각도로 찍힌 지금의 나. 앞쪽 카운터 모서리에 물방울 하나" },
   "q4b-zoom": { device: "s8", desc: "(Q4-B) 사진 확대. 카운터 모서리에 맺힌 물방울" },

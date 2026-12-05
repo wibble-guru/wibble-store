@@ -101,9 +101,10 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
     - 매장 밖(휴대폰으로 받아 보는 화면)에서는 전원 버튼으로 끌 수만 있다. 누를 모니터가 없어서 다시 켜지는 것은 다음 `cctv` 큐뿐이다. 컷씬이 떠 있는 동안에도 모니터를 누를 수 없다.
     - 모니터 자리는 `src/view/projection.ts`의 `MONITOR`(pano.webp 픽셀 사각형)이고, 누른 화면 좌표를 셰이더와 같은 수식(`screenToPano`)으로 파노라마 좌표로 되돌려 판정한다. 배경 그림을 바꿔 모니터 자리가 달라지면 이 값을 고친다.
   - 카메라별 기준 구도 가이드는 `3d/cuts.py`의 `cctv-cam1` `cctv-cam2` `cctv-cam4` `cctv-cam5f` `cctv-cam5r`로 렌더한다.
-- 컷씬은 붙어 있다(`src/view/Cutscene.tsx`). 그림은 `src/assets/cuts/`에 id 이름으로 넣으면 코드 수정 없이 붙는다. 지금 `media.ts`의 `CUTS` 11개 모두 그림이 있다(한 장: `q1d-send` `q2a-under` `q4-floor`, 나머지는 두 장). 대본에서 쓰는 것은 `q1d-send` `q2a-under` `q4-floor` `q4-phone` `q5d-door` `exit-phone`이고, `q1a-box` `q4a-lock` `go-out` `exit-door` `exit-reflection`은 대본에서 뺐지만 그림은 남아 있다.
-  - `q1d-send.webp` 한 장(.gif .png .jpg .avif도 됨, 움직이는 그림 가능) → 그대로 보여 준다
+- 컷씬은 붙어 있다(`src/view/Cutscene.tsx`). 그림은 `src/assets/cuts/`에 id 이름으로 넣으면 코드 수정 없이 붙는다. 지금 `media.ts`의 `CUTS` 11개 모두 그림이 있다(한 장: `q2a-under` `q4-floor`, 나머지는 두 장). 대본에서 쓰는 것은 `q1d-send` `q2a-under` `q4-floor` `q4-phone` `q5d-door` `exit-phone`이고, `q1a-box` `q4a-lock` `go-out` `exit-door` `exit-reflection`은 대본에서 뺐지만 그림은 남아 있다.
+  - `q2a-under.webp` 한 장(.gif .png .jpg .avif도 됨, 움직이는 그림 가능) → 그대로 보여 준다
   - `q4-phone.1.jpg` + `q4-phone.2.jpg` 두 장 → 1번을 1.4초 보여 준 뒤 0.6초 동안 2번으로 겹쳐 넘어간다(`SWAP_MS`·`FADE_MS`). `CUTS`의 `swapSfx`가 있으면 넘어갈 때 그 효과음을 낸다
+  - 큐에 `frame: N`을 주면 두 장 중 N번만 넘김·효과음 없이 보여 준다. `q1d-send`는 1번(방금 찍은 사진이 뜬 휴대폰 화면)을 `frame: 1`로 띄워 두었다가 「사진을 확대한다.」에서 `frame: 2`(확대한 화면)로 바꾼다. 두 장 모두 `q1d-photo`를 휴대폰 화면 자리에 원근 합성한 것이라 휴대폰 화면(`photo` 큐)은 따로 띄우지 않는다
   - 바로 앞 줄에도 컷씬이 떠 있었으면 매장 화면을 거치지 않고 페이드인 없이 바로 바꾼다
   - 파일이 없으면 빈 화면 두 장으로 같은 넘김을 흉내 낸다. 개발 서버에서는 id·설명이 글자로 뜬다
   - 그림은 화면을 꽉 채우도록 잘린다(모바일 세로 / PC 16:9). 중요한 동작은 가운데 세로 띠 안에 둔다
@@ -113,7 +114,7 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
   - 영상(`-video`)도 지금은 그림 한 장이다. 움직임이 필요하면 움직이는 GIF·WebP로 넣는다
   - 그림은 화면 안에 잘리지 않게(contain) 검은 바탕 위에 맞춘다. 파일이 없으면 어두운 빈 화면이고, 개발 서버에서는 id·설명이 글자로 뜬다
   - 틀은 사진마다 `PHOTOS`의 `device`로 고른다(없으면 `s8`). 둘 다 화면 자리가 투명한 정면 목업 PNG(`src/assets/phone/`)이고, 화면 내용을 그 아래 화면 자리에 깔고 틀을 덮는다
-    - `iphone6`: 주인공 자기 휴대폰. 실버 아이폰 6(흰 앞면, 컷씬 `q1d-send`에서 들고 있는 것) `iphone-6.png`(594×1200). 16:9 화면이라 9:16 사진이 꽉 찬다. `q1d-photo` `q2d-video` `q6c-frame` `out-video` `x-fridge`
+    - `iphone6`: 주인공 자기 휴대폰. 실버 아이폰 6(흰 앞면, 컷씬 `q1d-send`에서 들고 있는 것) `iphone-6.png`(594×1200). 16:9 화면이라 9:16 사진이 꽉 찬다. `q2d-video` `q6c-frame` `out-video` `x-fridge`. `q1d-photo`는 이 틀로 띄우지 않고 컷씬 `q1d-send` 두 장(1번 그대로, 2번 확대)의 휴대폰 화면에 합성해 쓴다
     - `s8`: 주운 휴대폰. 갤럭시 S8(미드나잇 블랙) `galaxy-s8.png`(546×1200). 18.5:9 화면이라 안드로이드 사진 보기처럼 9:16 사진의 위아래가 검게 남는다. `q4-photo` `q4b-zoom`, 그리고 점장이 이전 근무자의 영상을 여는 `truth-01-video`
     - 두 틀은 같은 높이(최대 681px)로 뜨고, 좁은 화면에서는 너비가 먼저 막는다. 틀마다 PNG 크기·화면 자리 위치·모서리 값은 `PhoneScreen.tsx`의 `FRAMES` 한 곳에 있으니, 틀 그림을 바꾸면 그 값도 다시 잰다
 - 매장 화면 위 연출(`fx`)은 붙어 있다(`src/view/PanoramaView.tsx`). 그림은 `src/assets/fx/<id>.webp`(.png도 됨)로 넣으면 코드 수정 없이 붙는다. **이 폴더는 아직 없다**(그림 0장).
