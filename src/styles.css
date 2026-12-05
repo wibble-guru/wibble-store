@@ -5,6 +5,16 @@
  * ※ 화면 디자인은 아직 기능 확인용. 실제 UI는 Figma에서 확정한 뒤 바꾼다.
  * 리셋·body·SUIT 폰트는 @wibble-guru/boilerplate/base.css(main.tsx), 막힌 화면 스타일은 WibbleGate가 불러온다.
  */
+/* Neo둥근모 Code (NeoDunggeunmo Code) — Copyright (c) 2017-2021, Eunbin Jeong (Dalgona.)
+ * SIL Open Font License 1.1, src/assets/fonts/neodgm-OFL.txt */
+@font-face {
+  font-family: "NeoDunggeunmo Code";
+  src: url("./assets/fonts/neodgm_code.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --night: #0b1a1c;
   --shade: #12393a;
@@ -22,9 +32,10 @@
   --primary-ink: #10200a;
 
   /* 옛날 DVR·POS 단말 느낌의 UI (기준: CCTV 모달 「닫기」 .cctv-close).
-   * 글꼴: <html lang="ko">라 Windows Chrome은 generic monospace를 굴림체(GulimChe)로 고른다 — 한글·영문·숫자 모두 굴림체,
-   * 굵게는 합성 볼드. 그 모양 그대로 두려고 굴림체를 이름으로 넣는다. Mac은 SF Mono·Menlo + Apple SD Gothic Neo */
-  --retro-font: ui-monospace, "SF Mono", Menlo, GulimChe, "Apple SD Gothic Neo", monospace;
+   * 글꼴: 번들한 Neo둥근모 Code(OFL, 40KB). 굴림체처럼 영문·숫자 반각, 한글 전각인 고정폭이라 줄바꿈이 같고,
+   * Windows·Mac·휴대폰 어디서나 같은 모양. 굵은 글꼴이 없어 700은 합성 볼드(굴림체 때와 같음).
+   * 16px 격자 픽셀 글꼴이라 16·32px에서 가장 선명하다. 못 받으면 예전처럼 굴림체·시스템 고정폭 */
+  --retro-font: "NeoDunggeunmo Code", GulimChe, ui-monospace, "SF Mono", Menlo, "Apple SD Gothic Neo", monospace;
   --retro-bg: linear-gradient(#2a2725, #121110);
   --retro-bg-hover: linear-gradient(#35312e, #191716);
   /* 큰 판(대사창·결과 카드): 같은 그라데이션을 살짝 비치게 */
@@ -664,7 +675,7 @@
   position: relative;
   overflow: hidden;
   container-type: inline-size;
-  font: 600 15px / 1 ui-monospace, "SF Mono", Menlo, monospace;
+  font: 600 15px / 1 var(--retro-font);
   color: #e9f3ee;
   text-shadow: 0 0 3px #000, 0 1px 1px #000;
 }
