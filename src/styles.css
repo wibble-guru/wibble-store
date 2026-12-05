@@ -20,6 +20,23 @@
   --line: rgb(207 239 240 / 0.14);
   --primary: var(--counter);
   --primary-ink: #10200a;
+
+  /* 옛날 DVR·POS 단말 느낌의 UI (기준: CCTV 모달 「닫기」 .cctv-close).
+   * 글꼴: <html lang="ko">라 Windows Chrome은 generic monospace를 굴림체(GulimChe)로 고른다 — 한글·영문·숫자 모두 굴림체,
+   * 굵게는 합성 볼드. 그 모양 그대로 두려고 굴림체를 이름으로 넣는다. Mac은 SF Mono·Menlo + Apple SD Gothic Neo */
+  --retro-font: ui-monospace, "SF Mono", Menlo, GulimChe, "Apple SD Gothic Neo", monospace;
+  --retro-bg: linear-gradient(#2a2725, #121110);
+  --retro-bg-hover: linear-gradient(#35312e, #191716);
+  /* 큰 판(대사창·결과 카드): 같은 그라데이션을 살짝 비치게 */
+  --retro-panel-bg: linear-gradient(rgb(42 39 37 / 0.94), rgb(18 17 16 / 0.94));
+  --retro-rim: #5a5552;
+  --retro-text: #d9e4e0;
+  --retro-text-dim: #aca7a2;
+  --retro-shadow: 0 4px 10px rgb(0 0 0 / 0.5);
+  /* 플라스틱 윗면 반사 */
+  --retro-bevel: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  /* 어두운 판 위의 빨간 글자 (--warn은 막대 색, 글자로는 대비가 모자라다) */
+  --warn-ink: #ff5c63;
   color-scheme: dark;
 }
 
@@ -49,12 +66,23 @@
   top: 30%;
   width: 44px;
   height: 44px;
-  border: 0;
+  border: 1px solid var(--retro-rim);
   border-radius: 50%;
-  background: rgb(0 0 0 / 0.38);
+  background: var(--retro-bg);
+  color: var(--retro-text);
+  font: 700 24px / 1 var(--retro-font);
+  box-shadow: var(--retro-shadow), var(--retro-bevel);
+}
+
+.look:hover,
+.look:focus-visible {
+  border-color: var(--lamp);
   color: #fff;
-  font-size: 26px;
-  line-height: 1;
+}
+
+.look:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: 2px;
 }
 
 .look:disabled {
@@ -82,26 +110,39 @@
   align-items: baseline;
   gap: 12px;
   pointer-events: none;
+  font-family: var(--retro-font);
   text-shadow: 0 1px 6px rgb(0 0 0 / 0.6);
 }
 
+/* 시각: DVR 시각 표시판처럼 작은 판 위에 */
 .clock {
+  padding: 4px 10px;
+  border: 1px solid var(--retro-rim);
+  border-radius: 8px;
+  background: var(--retro-bg);
+  box-shadow: var(--retro-shadow), var(--retro-bevel);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  color: var(--glow);
+  color: var(--retro-text);
+  text-shadow: none;
 }
 
 .where {
   display: grid;
+  gap: 2px;
   font-size: 13px;
-  color: var(--ink);
+  font-weight: 700;
+  color: var(--retro-text);
 }
 
 .chapter {
   font-size: 11px;
+  font-weight: 400;
   letter-spacing: 0.08em;
-  color: var(--ink-2);
+  /* 밝은 천장 조명 위에 떠서 대사창의 흐린 글자보다 밝게 */
+  color: #bdb8b2;
 }
 
 /* ---------------------------------------------------------------- 대사·선택지 */
@@ -114,11 +155,14 @@
   max-height: 72%;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
+  border: 1px solid var(--retro-rim);
+  border-radius: 12px;
+  background: var(--retro-panel-bg);
+  box-shadow: var(--retro-shadow), var(--retro-bevel);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  font-family: var(--retro-font);
+  color: var(--retro-text);
 }
 
 .lines {
@@ -149,13 +193,14 @@
   display: block;
   white-space: pre-line;
   font-size: 15px;
+  font-weight: 400;
   line-height: 1.6;
-  color: var(--ink-2);
+  color: var(--retro-text-dim);
 }
 
 .line.current {
   font-size: 18px;
-  color: var(--ink);
+  color: var(--retro-text);
   animation: line-in 0.35s ease-out;
 }
 
@@ -172,27 +217,36 @@
   }
 }
 
+/* 이름표: 닫기 버튼과 같은 작은 알약 */
 .speaker {
   display: block;
+  width: fit-content;
+  margin-bottom: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--retro-rim);
+  border-radius: 10px;
+  background: var(--retro-bg);
   font-size: 12px;
   font-weight: 700;
-  line-height: 1.4;
-  color: var(--glow);
-  opacity: 0.75;
+  line-height: 1.2;
+  color: var(--retro-text);
 }
 
+/* 메신저 메시지: 판에 파묻힌 작은 액정, 왼쪽 빨간 막대는 그대로 */
 .card {
   padding: 10px 12px;
-  border-radius: 10px;
-  background: rgb(207 239 240 / 0.07);
+  border: 1px solid #3a3634;
   border-left: 3px solid var(--warn);
+  border-radius: 8px;
+  background: rgb(8 7 7 / 0.55);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.6);
 }
 
 .card-label {
   display: block;
   font-size: 12px;
   font-weight: 700;
-  color: var(--warn);
+  color: var(--warn-ink);
   margin-bottom: 2px;
 }
 
@@ -200,12 +254,21 @@
   display: block;
 }
 
+/* 좁은 세로 화면: 굴림체가 넓어 긴 메시지(INTRO 근무 수칙 7줄)가 대사창을 넘치므로 메시지 글자만 휴대폰 메신저 크기로 */
+@media (max-width: 480px) {
+  .line.card,
+  .line.card.current {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+}
+
 .more {
   position: absolute;
   right: 18px;
   bottom: 10px;
-  font-size: 10px;
-  color: var(--ink-2);
+  font: 10px / 1 var(--retro-font);
+  color: var(--lamp);
   animation: blink 1.2s steps(2) infinite;
 }
 
@@ -226,7 +289,7 @@
   margin: 0 8px;
   font-size: 13px;
   font-weight: 700;
-  color: var(--counter);
+  color: var(--lamp);
 }
 
 .choices {
@@ -240,31 +303,58 @@
   align-items: flex-start;
   min-height: 48px;
   padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: rgb(207 239 240 / 0.05);
+  border-radius: 10px;
+  border: 1px solid var(--retro-rim);
+  background: var(--retro-bg);
+  box-shadow: var(--retro-shadow), var(--retro-bevel);
+  color: var(--retro-text);
   text-align: left;
   font-size: 15px;
+  font-weight: 400;
   line-height: 1.5;
 }
 
 .choices button:hover,
 .choices button:focus-visible {
-  border-color: var(--counter);
-  outline: none;
+  border-color: var(--lamp);
+  background: var(--retro-bg-hover);
+  color: #fff;
 }
 
+.choices button:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: 2px;
+}
+
+/* 숫자 키 표시: 작은 키캡 */
 .key {
   flex: none;
   width: 22px;
   height: 22px;
   display: grid;
   place-items: center;
+  border: 1px solid var(--retro-rim);
   border-radius: 6px;
-  background: var(--shade);
-  color: var(--glow);
+  background: #121110;
+  color: var(--lamp);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.choices button:hover .key,
+.choices button:focus-visible .key {
+  border-color: var(--lamp);
+}
+
+/* 굴림체는 SUIT보다 한글 폭이 30%쯤 넓다. 좁은 세로 화면(375×812)에서 가장 긴 문항(Q8-IN)도 대사창 안에 다 들어가게 조금 줄인다 */
+@media (max-width: 480px) {
+  .choices button {
+    gap: 8px;
+    padding: 10px 12px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
 }
 
 /* 가로 화면(PC 16:9): 선택지를 두 줄로 */
@@ -292,11 +382,15 @@
   justify-items: center;
   gap: 10px;
   text-align: center;
+  font-family: var(--retro-font);
+  color: var(--retro-text);
 }
 
 .title h1 {
   margin: 0;
   font-size: clamp(32px, 7vmin, 64px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
   text-shadow: 0 2px 16px rgb(0 0 0 / 0.5);
 }
 
@@ -305,17 +399,29 @@
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.16em;
-  color: var(--glow);
+  color: var(--lamp);
 }
 
 .hint {
   margin: 0;
-  color: var(--ink-2);
+  font-family: var(--retro-font);
+  color: var(--retro-text-dim);
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.6);
 }
 
 .result-overlay {
   align-items: safe center;
   overflow-y: auto;
+}
+
+/* 결과: 대사창과 같은 판 위에 */
+.result-overlay .title {
+  max-width: 100%;
+  padding: 24px 28px 28px;
+  border: 1px solid var(--retro-rim);
+  border-radius: 14px;
+  background: var(--retro-panel-bg);
+  box-shadow: var(--retro-shadow), var(--retro-bevel);
 }
 
 .result-summary {
@@ -338,12 +444,24 @@
   margin-top: 12px;
   min-height: 52px;
   padding: 0 28px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--primary);
-  color: var(--primary-ink);
-  font-weight: 700;
-  font-size: 17px;
+  border: 1px solid var(--retro-rim);
+  border-radius: 26px;
+  background: var(--retro-bg);
+  color: var(--retro-text);
+  font: 700 14px / 1 var(--retro-font);
+  letter-spacing: 0.04em;
+  box-shadow: var(--retro-shadow), var(--retro-bevel);
+}
+
+.primary:hover,
+.primary:focus-visible {
+  border-color: var(--lamp);
+  color: #fff;
+}
+
+.primary:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: 2px;
 }
 
 /* ---------------------------------------------------------------- CCTV 모달 (기능 확인용) */
@@ -388,12 +506,12 @@
   gap: 6px;
   min-height: 30px;
   padding: 0 14px;
-  border: 1px solid #5a5552;
+  border: 1px solid var(--retro-rim);
   border-radius: 15px;
-  background: linear-gradient(#2a2725, #121110);
-  color: #d9e4e0;
-  font: 700 12px / 1 ui-monospace, "SF Mono", Menlo, monospace;
-  box-shadow: 0 4px 10px rgb(0 0 0 / 0.5);
+  background: var(--retro-bg);
+  color: var(--retro-text);
+  font: 700 12px / 1 var(--retro-font);
+  box-shadow: var(--retro-shadow);
   pointer-events: auto;
   cursor: pointer;
 }
@@ -442,15 +560,21 @@
   position: absolute;
   translate: -50% -100%;
   min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid rgb(232 211 74 / 0.55);
+  padding: 0 12px;
+  border: 1px solid var(--retro-rim);
   border-radius: 14px;
-  background: rgb(11 26 28 / 0.72);
-  color: var(--lamp);
-  font-size: 12px;
-  font-weight: 700;
+  background: var(--retro-bg);
+  color: var(--retro-text);
+  font: 700 12px / 1 var(--retro-font);
+  box-shadow: var(--retro-shadow);
   white-space: nowrap;
   cursor: pointer;
+}
+
+.monitor-open:hover,
+.monitor-open:focus-visible {
+  border-color: var(--lamp);
+  color: #fff;
 }
 
 .monitor-open:focus-visible {
