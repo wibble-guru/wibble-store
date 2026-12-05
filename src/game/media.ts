@@ -123,22 +123,55 @@ export type PhotoId = keyof typeof PHOTOS;
 
 // ------------------------------------------------------------------ 매장 화면 위 연출 (배경은 그대로, 위에 얹는 그림·움직임)
 
+/**
+ * 그림은 file 칸 대신 src/assets/fx/<id>.webp (또는 .png) 로 넣으면 바로 붙는다 (view/PanoramaView.tsx).
+ * pano.webp와 같은 240° 원통형 구도·크기(2016×780)의 **배경이 투명한** 그림이고, 연출이 있는 자리만 칠한다
+ * (3D 가이드 렌더나 pano.webp 위에 겹쳐 그리면 자리가 맞는다). 매장 배경에 겹친 한 장을 원근 보정하므로 시선을 돌려도 제자리에 붙어 있다.
+ * 여러 개가 함께 떠 있으면 이 목록 순서대로 겹친다(뒤에 있는 것이 위). 파일이 없으면 아무것도 그리지 않는다.
+ *
+ * slot: 같은 slot의 연출이 새로 나오면 앞의 것을 대신한다 (안내판 세움 → 밀림 → 쓰러짐처럼 같은 물건의 다른 상태)
+ */
+type Fx = Entry & { slot?: string };
+
 export const FX = {
   "can-burst": { desc: "음료 냉장고 유리 안쪽에 터진 탄산 거품이 흘러내림" },
-  handprint: { desc: "거품 사이 유리 안쪽에 남은 다섯 갈래 손가락 자국 (손바닥 부분은 거의 없음)" },
-  "finger-slide": { desc: "가장 긴 손가락 자국이 아래로 늘어나 있고 그 자국만 위쪽이 깨끗이 지워져 있음 (사진 비교 컷. 움직이는 모습은 보여주지 않음)" },
-  "sign-fridge": { desc: "냉장고 앞 사용 중지 안내판" },
-  "sign-moved": { desc: "안내판이 옆으로 조금 옮겨져 있음" },
-  "sign-fallen": { desc: "안내판이 바닥에 쓰러져 있음" },
+  handprint: { slot: "fridge-hand", desc: "거품 사이 유리 안쪽에 남은 다섯 갈래 손가락 자국 (손바닥 부분은 거의 없음)" },
+  "finger-slide": {
+    slot: "fridge-hand",
+    desc: "가장 긴 손가락 자국이 아래로 늘어나 있고 그 자국만 위쪽이 깨끗이 지워져 있음 (사진 비교 컷. 움직이는 모습은 보여주지 않음). handprint를 대신한다",
+  },
+  "sign-fridge": { slot: "fridge-sign", desc: "냉장고 앞 사용 중지 안내판" },
+  "sign-moved": { slot: "fridge-sign", desc: "안내판이 옆으로 조금 옮겨져 있음" },
+  "sign-fallen": { slot: "fridge-sign", desc: "안내판이 바닥에 쓰러져 있음" },
   "water-door": { desc: "화장실 문 아래로 물이 조금씩 흘러나옴" },
-  footprint: { desc: "화장실 앞, 바깥쪽을 향한 젖은 발자국 하나" },
-  "footprint-door": { desc: "출입문 근처의 같은 젖은 발자국" },
+  footprint: { slot: "footprint", desc: "화장실 앞, 바깥쪽을 향한 젖은 발자국 하나" },
+  "footprint-door": { slot: "footprint", desc: "출입문 근처의 같은 젖은 발자국" },
   "sign-restroom": { desc: "화장실 통로 사용 중지 안내판" },
   "wet-floor-door": { desc: "매트에는 손님들이 묻혀 온 빗물 얼룩. 그와 이어지지 않고 매트에서 한 걸음 떨어진 마른 타일에서 시작해 매장 안쪽으로 난 젖은 자국" },
   "door-stuck": { desc: "자동문이 닫히지 않고 열려 있음" },
   "sensor-on": { desc: "자동문 위 센서 불이 켜짐" },
-} satisfies Record<string, Entry>;
+} satisfies Record<string, Fx>;
 export type FxId = keyof typeof FX;
+
+/**
+ * 떠 있던 연출(active)에 fx 큐를 차례로 적용한다. 규칙은 아래 Cue 설명의 fx.
+ * 바뀐 것이 없으면 받은 배열을 그대로 돌려준다
+ */
+export function applyFx(active: readonly FxId[], cues: readonly Cue[]): readonly FxId[] {
+  const slot = (id: FxId) => (FX as Record<FxId, Fx>)[id].slot;
+  let out = active;
+  for (const c of cues) {
+    if (!("fx" in c)) continue;
+    if (c.fx === null) {
+      out = [];
+      continue;
+    }
+    const id = c.fx;
+    const kept = out.filter((x) => x !== id && !(slot(id) && slot(x) === slot(id)));
+    out = c.off ? kept : [...kept, id];
+  }
+  return out;
+}
 
 // ------------------------------------------------------------------ 매장 배경 바꿔 끼우기
 
@@ -261,13 +294,18 @@ export type Speaker = keyof typeof SPEAKERS;
  * - sfx에 walk: [출발, 도착]을 주면 걸음(SFX의 steps)마다 소리 위치를 출발 → 도착으로 옮기고
  *   시선도 걷는 사람을 따라 돌린다. 매장 안 장면에서만 쓴다
  * - clock: 장면 중간에 화면 위 시각을 바꾼다 (시간 경과 몽타주, END-WAIT의 05:59)
+ * - fx: 매장 화면 위에 연출(FX)을 얹는다. 시선을 돌려도 매장의 제자리에 붙어 있다. 한 번 뜨면 다음 줄·다음 장면에도 남는다
+ *   (Q3의 거품·손자국이 Q3-A~D에서도, Q5의 문 아래 물이 Q5-A~D에서도 보이도록).
+ *   같은 slot의 연출이 나오면 앞의 것을 대신하고(sign-fridge → sign-moved → sign-fallen, handprint → finger-slide),
+ *   새 장(chapter가 있는 장면)이 시작되면 모두 사라진다. off: true 면 그 연출만 지우고, fx: null 이면 모두 지운다.
+ *   매장 밖 장면에서는 outside.webp가 덮어서 보이지 않는다. CCTV 화면에는 넣지 않는다
  * - pano: 매장 배경을 BACKDROPS의 그림으로 바꿔 끼운다(짧은 디졸브). null 이면 기본 배경. 장면이 바뀌면 기본 배경으로 돌아온다.
  *   afterSfx: true 면 같은 줄의 효과음이 끝나고 0.1초 뒤에 바꾼다 (떨어지는 소리 → 바닥에 봉지)
  */
 export type Cue =
   | { cut: CutId; hold?: number | "scene"; frame?: 1 | 2 }
   | { cctv: ShotId | null }
-  | { fx: FxId }
+  | { fx: FxId | null; off?: true }
   | { sfx: SfxId; wait?: boolean; walk?: [Spot, Spot] }
   | { amb: AmbId }
   | { photo: PhotoId }

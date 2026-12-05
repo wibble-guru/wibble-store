@@ -5,7 +5,7 @@
  * - 컷씬·CCTV·휴대폰 화면·화면 연출·효과음·환경음: 어느 장면 어느 대사에서 쓰이는지
  * - 목록(media.ts)에 있는데 대본에서 안 쓰이는 항목
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { resolveLines, type Beat } from "../src/game/engine.ts";
 import { AMB, BACKDROPS, CAMS, CUTS, FX, PHOTOS, PLACE_AMB, SFX, SHOTS, type Cue } from "../src/game/media.ts";
 
@@ -34,7 +34,7 @@ const short = (t: string) => t.replace(/\n/g, " ").slice(0, 40);
 const where = (pick: (c: Cue) => string | null | undefined, id: string) =>
   uses
     .filter((u) => pick(u.cue) === id)
-    .map((u) => `${u.scene} 「${short(u.text)}」${"cut" in u.cue ? holdNote(u.cue.hold) : ""}`);
+    .map((u) => `${u.scene} 「${short(u.text)}」${"cut" in u.cue ? holdNote(u.cue.hold) : ""}${"fx" in u.cue && u.cue.off ? " (끔)" : ""}`);
 
 const out: string[] = [];
 const unused: string[] = [];
@@ -73,7 +73,23 @@ for (const [cam, desc] of Object.entries(CAMS)) out.push(`| ${cam} | ${desc} |`)
 out.push("");
 section("CCTV 장면", SHOTS, (c) => ("cctv" in c ? c.cctv : null), (id) => ` · **${SHOTS[id].cam} ${SHOTS[id].mode}**`);
 section("휴대폰 사진·영상 화면", PHOTOS, (c) => ("photo" in c ? c.photo : null));
-section("매장 화면 위 연출", FX, (c) => ("fx" in c ? c.fx : null));
+out.push(
+  "## 매장 화면 위 연출 그림 파일\n",
+  "`src/assets/fx/<id>.webp`(또는 .png). `pano.webp`와 같은 240° 원통형 구도·크기(2016×780)의 배경이 투명한 그림으로, 연출이 있는 자리만 칠한다. 매장 배경 위에 겹쳐 원근 보정하므로 시선을 돌려도 제자리에 붙어 있다. 한 번 뜬 연출은 새 장이 시작될 때까지 남고, 같은 slot의 연출이 나오면 앞의 것을 대신한다(`media.ts` Cue 설명).",
+  "",
+);
+const fxFiles = existsSync("src/assets/fx") ? readdirSync("src/assets/fx") : [];
+const fxArt = (id: string) => fxFiles.find((f) => /\.(webp|png)$/i.test(f) && f.replace(/\.[^.]+$/, "") === id);
+section(
+  "매장 화면 위 연출",
+  FX,
+  (c) => ("fx" in c ? c.fx : null),
+  (id) => {
+    const slot = (FX as Record<string, { slot?: string }>)[id].slot;
+    const file = fxArt(id);
+    return `${slot ? ` · slot \`${slot}\`` : ""} · ${file ? `그림 있음 (\`${file}\`)` : "**그림 없음**"}`;
+  },
+);
 out.push("## 매장 배경 그림 파일\n", "`src/assets/store/pano_<id>.webp`. `pano.webp`와 같은 구도·크기(2016×780). 큐 `pano: null`은 기본 배경으로 되돌린다.", "");
 section("매장 배경", BACKDROPS, (c) => ("pano" in c ? c.pano : null));
 section("효과음", SFX, (c) => ("sfx" in c ? c.sfx : null));

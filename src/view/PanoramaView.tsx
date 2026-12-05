@@ -1,12 +1,14 @@
 import type { TargetedPointerEvent } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import panoUrl from "../assets/store/pano.webp";
-import { BACKDROPS, type BackdropId } from "../game/media";
+import { BACKDROPS, FX, type BackdropId, type FxId } from "../game/media";
 import { FRAG, PANO, STOPS, VERT, geometry } from "./projection";
 
 type Props = {
   /** 바꿔 끼울 매장 배경 (media.ts BACKDROPS). 없으면 기본 배경. 바뀌면 새 그림을 다 받은 뒤 DISSOLVE_MS 동안 겹쳐 넘어간다 */
   backdrop?: BackdropId | null;
+  /** 배경 위에 얹을 연출 (media.ts FX). 바뀌면 배경과 같이 겹쳐 넘어간다 */
+  fx?: readonly FxId[];
   /** 장면이 바라보게 할 방향(도). 바뀌면 그쪽으로 부드럽게 돌아간다 */
   lookDeg: number;
   /** 파니니 정도. 0 = 일반 원근(기본) */
@@ -40,12 +42,57 @@ export function preloadBackdrops() {
   for (const url of Object.values(backdrops)) new Image().src = url;
 }
 
+/**
+ * 매장 화면 위 연출 그림: src/assets/fx/<id>.webp|png. pano.webp와 같은 원통형 구도의 투명 그림이라
+ * 배경 위에 그대로 겹친 뒤 한 장으로 원근 보정한다 (시선을 돌려도 제자리). 파일이 없는 연출은 그리지 않는다
+ */
+const fxFiles = import.meta.glob<string>("../assets/fx/*.{webp,png}", { eager: true, query: "?url", import: "default" });
+const FX_ART: Partial<Record<FxId, string>> = {};
+for (const [path, url] of Object.entries(fxFiles)) {
+  const id = /\/([^/]+)\.[a-z]+$/i.exec(path)?.[1];
+  if (id && id in FX) FX_ART[id as FxId] = url;
+  else if (import.meta.env.DEV) console.warn(`[연출] ${path}: media.ts FX에 없는 id라서 쓰지 않습니다`);
+}
+/** 연출 그림 주소. 없으면 undefined */
+export const fxArt = (id: FxId) => FX_ART[id];
+const FX_ORDER = Object.keys(FX) as FxId[];
+
+/** 연출이 늦게 뜨지 않도록 미리 받아 둔다 */
+export function preloadFx() {
+  for (const url of Object.values(FX_ART)) new Image().src = url;
+}
+
+/** 그림 하나 받기. 실패하면 null */
+function loadImage(url: string) {
+  return new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+/** 배경 위에 연출 그림들을 겹친 한 장. 연출이 없으면 배경 그대로 */
+function compose(base: HTMLImageElement, layers: HTMLImageElement[]): HTMLImageElement | HTMLCanvasElement {
+  if (!layers.length) return base;
+  const c = document.createElement("canvas");
+  c.width = base.naturalWidth;
+  c.height = base.naturalHeight;
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(base, 0, 0);
+  for (const l of layers) ctx.drawImage(l, 0, 0, c.width, c.height);
+  return c;
+}
+
 const DEG = Math.PI / 180;
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** 계산대 뒤에서 본 매장. 원통형 파노라마를 원근 보정해서 그린다 */
-export function PanoramaView({ backdrop, lookDeg, panini = 0, onYaw }: Props) {
+export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw }: Props) {
   const src = (backdrop && backdropUrl(backdrop)) || panoUrl;
+  // 그림이 있는 연출만, FX 목록 순서대로 (뒤에 있는 것이 위)
+  const layers = FX_ORDER.filter((id) => fx?.includes(id)).flatMap((id) => FX_ART[id] ?? []);
+  const layerKey = layers.join(" ");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const glRef = useRef<GL | null>(null);
   const yawRef = useRef(lookDeg * DEG);
@@ -180,6 +227,7 @@ export function PanoramaView({ backdrop, lookDeg, panini = 0, onYaw }: Props) {
   }, []);
 
   // 파노라마 불러오기. 새 그림을 다 받을 때까지는 앞 그림을 그대로 두고, 받으면 DISSOLVE_MS 동안 겹쳐 넘어간다.
+  // 연출(fx)은 배경 위에 겹쳐 텍스처 한 장으로 올린다. 연출이 바뀔 때만 다시 겹치므로 매 프레임 비용은 그대로다.
   // 처음 그림은 바로 그린다
   useEffect(() => {
     const g = glRef.current;
@@ -187,15 +235,18 @@ export function PanoramaView({ backdrop, lookDeg, panini = 0, onYaw }: Props) {
     let alive = true;
     let raf = 0;
     let fading = false;
-    const img = new Image();
-    img.onload = () => {
-      if (!alive) return;
+    const urls = layerKey ? layerKey.split(" ") : [];
+    void Promise.all([loadImage(src), ...urls.map(loadImage)]).then(([base, ...over]) => {
+      if (!alive || !base) return;
       const { gl } = g;
       const first = !g.ready;
       const next = first ? g.cur : ((1 - g.cur) as 0 | 1);
+      const img = compose(base, over.filter((l) => l !== null));
       gl.activeTexture(gl.TEXTURE0 + next);
       gl.bindTexture(gl.TEXTURE_2D, g.tex[next]);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      // 겹치는 데 쓴 캔버스는 텍스처로 올렸으니 메모리를 바로 돌려준다
+      if (img instanceof HTMLCanvasElement) img.width = img.height = 0;
       g.ready = true;
       if (first || reducedMotion()) {
         g.cur = next;
@@ -217,8 +268,7 @@ export function PanoramaView({ backdrop, lookDeg, panini = 0, onYaw }: Props) {
         if (fading) raf = requestAnimationFrame(step);
       };
       raf = requestAnimationFrame(step);
-    };
-    img.src = src;
+    });
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
@@ -230,7 +280,7 @@ export function PanoramaView({ backdrop, lookDeg, panini = 0, onYaw }: Props) {
       }
     };
     // draw·updateEdges 는 panini 가 바뀌지 않는 한 같은 함수다
-  }, [src]);
+  }, [src, layerKey]);
 
   // 크기 맞추기
   useEffect(() => {
@@ -286,7 +336,8 @@ export function PanoramaView({ backdrop, lookDeg, panini = 0, onYaw }: Props) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      style={fallback ? { backgroundImage: `url(${src})` } : undefined}
+      // WebGL이 없으면 원근 보정 없이 배경으로. 연출도 같은 크기로 겹친다 (CSS는 먼저 쓴 그림이 위)
+      style={fallback ? { backgroundImage: [...layers].reverse().concat(src).map((u) => `url(${u})`).join(", ") } : undefined}
     >
       <canvas ref={canvasRef} aria-hidden="true" />
       <button className="look look-prev" aria-label="왼쪽 보기" disabled={edges.start} onClick={() => step(-1)}>

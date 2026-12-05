@@ -19,9 +19,11 @@ import {
   PHOTOS,
   SHOTS,
   SPEAKERS,
+  applyFx,
   type BackdropId,
   type Cue,
   type CutId,
+  type FxId,
   type Place,
   type ShotId,
   type Speaker,
@@ -30,7 +32,7 @@ import { NODES, START, TYPES } from "./game/script";
 import { CctvMonitor, preloadShots } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
 import outsideArt from "./assets/store/outside.webp";
-import { PanoramaView, preloadBackdrops } from "./view/PanoramaView";
+import { PanoramaView, fxArt, preloadBackdrops, preloadFx } from "./view/PanoramaView";
 import { stopAllAudio } from "./audio";
 import { setListenerYaw, setSpatialCentered } from "./spatial";
 import { startBgm } from "./bgm";
@@ -54,6 +56,8 @@ export function App() {
   const [look, setLook] = useState<number>(SPOTS.counter);
   // 장면이 바꿔 끼운 매장 배경 (pano 큐). null = 기본 배경
   const [backdrop, setBackdrop] = useState<BackdropId | null>(null);
+  // 매장 화면 위에 떠 있는 연출 (fx 큐)
+  const [fx, setFx] = useState<readonly FxId[]>([]);
   // 배경음은 결과 전까지만. 다시 하기로 타이틀에 돌아오면 다시 켠다
   const over = phase.kind === "result";
   useEffect(() => (over ? undefined : startBgm()), [over]);
@@ -85,7 +89,7 @@ export function App() {
 
   return (
     <main className="game">
-      <PanoramaView backdrop={backdrop} lookDeg={look} onYaw={setListenerYaw} />
+      <PanoramaView backdrop={backdrop} fx={fx} lookDeg={look} onYaw={setListenerYaw} />
 
       {status === "connecting" && (
         <div className="overlay">
@@ -106,7 +110,7 @@ export function App() {
         </div>
       )}
 
-      {phase.kind === "play" && <Play onLook={setLook} onBackdrop={setBackdrop} onFinish={finish} />}
+      {phase.kind === "play" && <Play onLook={setLook} onBackdrop={setBackdrop} onFx={setFx} onFinish={finish} />}
 
       {phase.kind === "result" && (
         <div className="overlay result-overlay">
@@ -148,10 +152,12 @@ const BACKDROP_AFTER_SFX_MS = 100;
 function Play({
   onLook,
   onBackdrop,
+  onFx,
   onFinish,
 }: {
   onLook: (deg: number) => void;
   onBackdrop: (id: BackdropId | null) => void;
+  onFx: (ids: readonly FxId[]) => void;
   onFinish: (s: GameState) => void;
 }) {
   const [game, setGame] = useState(() => newGame(START));
@@ -198,6 +204,7 @@ function Play({
   useEffect(preloadShots, []);
   useEffect(() => void (new Image().src = outsideArt), []);
   useEffect(preloadBackdrops, []);
+  useEffect(preloadFx, []);
   useEffect(preloadSfx, []);
   // 출입문 소리를 미리 받고, 진행이 끝나면(결과·다시 하기) 남은 바깥 빗소리를 끈다
   useEffect(() => {
@@ -249,6 +256,15 @@ function Play({
     };
   }, [node.id, lineIdx, entering]);
   const waiting = entering || listening;
+  // 매장 화면 위 연출: 앞 장면들에서 이어진 것(fxBase)에 이 장면의 지금 줄까지 fx 큐를 더한다.
+  // 새 장(chapter)이 시작되면 비우고 시작한다. 줄이 아직 숨어 있는 동안(intro·wait 소리)은 그 줄의 큐를 미룬다
+  const [fxBase, setFxBase] = useState<readonly FxId[]>([]);
+  const fx = useMemo(
+    () => applyFx(node.chapter ? [] : fxBase, beats.slice(0, waiting ? lineIdx : lineIdx + 1).flatMap((b) => b.cues)),
+    [node, fxBase, beats, lineIdx, waiting],
+  );
+  useEffect(() => onFx(fx), [fx]);
+  useEffect(() => () => onFx([]), []);
   const asking = done && !waiting && !!node.question;
   // CCTV 모니터가 대사창에 가리지 않도록 대사창 높이를 잰다
   const panelRef = useRef<HTMLElement>(null);
@@ -270,6 +286,7 @@ function Play({
 
   function goTo(state: GameState, next: string) {
     if (next === "RESULT") return onFinish(state);
+    setFxBase(fx);
     setGame({ ...state, node: next });
     setLineIdx(0);
   }
@@ -323,7 +340,7 @@ function Play({
         </span>
       </header>
 
-      {import.meta.env.DEV && <CueDebug beat={entering ? undefined : beats[lineIdx]} cctv={cctv} cut={cut?.id ?? null} place={place} />}
+      {import.meta.env.DEV && <CueDebug beat={entering ? undefined : beats[lineIdx]} cctv={cctv} cut={cut?.id ?? null} place={place} fx={fx} />}
 
       <section ref={panelRef} className={`panel${asking ? " asking" : ""}`}>
         {!asking ? (
@@ -404,14 +421,16 @@ function cutAt(beats: Beat[], line: number) {
   return null;
 }
 
-function CueDebug({ beat, cctv, cut, place }: { beat?: Beat; cctv: ShotId | null; cut: CutId | null; place: Place }) {
+function CueDebug({ beat, cctv, cut, place, fx }: { beat?: Beat; cctv: ShotId | null; cut: CutId | null; place: Place; fx: readonly FxId[] }) {
   const items: string[] = [];
   if (place === "outside") items.push("장소: 매장 밖");
   if (cctv) items.push(`CCTV ${SHOTS[cctv].cam} ${SHOTS[cctv].mode} · ${cctv} — ${SHOTS[cctv].desc}`);
   if (cut) items.push(`컷씬 ${cut} — ${CUTS[cut].desc}`);
+  // 떠 있는 연출 전부 (fx 큐는 다음 줄·장면에도 남는다). 그림이 없으면 화면에는 안 나온다
+  if (fx.length)
+    items.push(`연출 ${fx.map((id) => (fxArt(id) ? id : `${id} (그림 없음)`)).join(" · ")}${place === "outside" ? " — 매장 밖이라 안 보임" : ""}`);
   for (const c of beat?.cues ?? []) {
-    if ("cut" in c) continue;
-    else if ("fx" in c) items.push(`연출 ${c.fx}`);
+    if ("cut" in c || "fx" in c) continue;
     else if ("sfx" in c)
       items.push(`효과음 ${c.sfx}${c.walk ? ` (${c.walk[0]} → ${c.walk[1]} 걸음)` : ""}${c.wait ? " (끝날 때까지 대기)" : ""}`);
     else if ("amb" in c) items.push(`환경음 ${c.amb}`);
