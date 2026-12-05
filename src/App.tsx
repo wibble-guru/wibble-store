@@ -22,6 +22,7 @@ import {
   type BackdropId,
   type Cue,
   type CutId,
+  type PhotoId,
   type Place,
   type ShotId,
   type Speaker,
@@ -29,6 +30,7 @@ import {
 import { NODES, START, TYPES } from "./game/script";
 import { CctvMonitor, preloadShots } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
+import { PhoneScreen, preloadPhotos } from "./view/PhoneScreen";
 import outsideArt from "./assets/store/outside.webp";
 import { PanoramaView, preloadBackdrops } from "./view/PanoramaView";
 import { stopAllAudio } from "./audio";
@@ -184,6 +186,8 @@ function Play({
   const cut = useMemo(() => cutAt(beats, lineIdx), [beats, lineIdx]);
   // 바로 앞 줄에도 컷씬이 떠 있었으면 매장 화면을 거치지 않고 바로 바꾼다 (페이드인 없음)
   const cutChained = useMemo(() => !!cut && cut.at > 0 && cutAt(beats, cut.at - 1) !== null, [beats, cut]);
+  // 휴대폰 화면: cut과 같은 hold 규칙. photo: null 이면 닫고, 장면이 바뀌면 닫힌다
+  const photo = useMemo(() => photoAt(beats, lineIdx), [beats, lineIdx]);
   // 매장 배경: 이 장면에서 지금 줄까지 마지막 pano 큐. 장면이 바뀌거나 진행이 끝나면 기본 배경으로.
   // afterSfx 큐는 지금 줄의 효과음이 끝난 뒤(soundDone)부터 친다. 줄을 넘기면 바로 친다
   const [soundDone, setSoundDone] = useState<string | null>(null);
@@ -202,6 +206,7 @@ function Play({
   useEffect(() => () => onBackdrop(null), []);
   useEffect(preloadCuts, []);
   useEffect(preloadShots, []);
+  useEffect(preloadPhotos, []);
   useEffect(() => void (new Image().src = outsideArt), []);
   useEffect(preloadBackdrops, []);
   useEffect(preloadSfx, []);
@@ -320,6 +325,11 @@ function Play({
           <CctvMonitor shot={cctv} clock={clock} bare={place === "outside"} />
         </div>
       )}
+      {photo && (
+        <div className="phone-layer" style={{ bottom: `${panelH + 24}px` }}>
+          <PhoneScreen key={`${node.id}:${photo.at}`} id={photo.id} />
+        </div>
+      )}
 
       <header className="hud">
         <span className="clock">{clock}</span>
@@ -329,7 +339,7 @@ function Play({
         </span>
       </header>
 
-      {import.meta.env.DEV && <CueDebug beat={entering ? undefined : beats[lineIdx]} cctv={cctv} cut={cut?.id ?? null} place={place} />}
+      {import.meta.env.DEV && <CueDebug beat={entering ? undefined : beats[lineIdx]} cctv={cctv} cut={cut?.id ?? null} photo={photo?.id ?? null} place={place} />}
 
       <section ref={panelRef} className={`panel${asking ? " asking" : ""}`}>
         {!asking ? (
@@ -410,18 +420,31 @@ function cutAt(beats: Beat[], line: number) {
   return null;
 }
 
-function CueDebug({ beat, cctv, cut, place }: { beat?: Beat; cctv: ShotId | null; cut: CutId | null; place: Place }) {
+/** 휴대폰 화면: line 줄까지 마지막 photo 큐가 hold 줄 안이면 보인다. photo: null 이면 닫는다. 장면이 바뀌면 닫힌다 */
+function photoAt(beats: Beat[], line: number) {
+  for (let i = Math.min(line, beats.length - 1); i >= 0; i--) {
+    for (const c of [...beats[i].cues].reverse()) {
+      if (!("photo" in c)) continue;
+      if (!c.photo) return null;
+      const hold = c.hold === "scene" ? Infinity : (c.hold ?? 1);
+      return line < i + hold ? { id: c.photo, at: i } : null;
+    }
+  }
+  return null;
+}
+
+function CueDebug({ beat, cctv, cut, photo, place }: { beat?: Beat; cctv: ShotId | null; cut: CutId | null; photo: PhotoId | null; place: Place }) {
   const items: string[] = [];
   if (place === "outside") items.push("장소: 매장 밖");
   if (cctv) items.push(`CCTV ${SHOTS[cctv].cam} ${SHOTS[cctv].mode} · ${cctv} — ${SHOTS[cctv].desc}`);
   if (cut) items.push(`컷씬 ${cut} — ${CUTS[cut].desc}`);
+  if (photo) items.push(`휴대폰 화면 ${photo} — ${PHOTOS[photo].desc}`);
   for (const c of beat?.cues ?? []) {
-    if ("cut" in c) continue;
+    if ("cut" in c || "photo" in c) continue;
     else if ("fx" in c) items.push(`연출 ${c.fx}`);
     else if ("sfx" in c)
       items.push(`효과음 ${c.sfx}${c.walk ? ` (${c.walk[0]} → ${c.walk[1]} 걸음)` : ""}${c.wait ? " (끝날 때까지 대기)" : ""}`);
     else if ("amb" in c) items.push(`환경음 ${c.amb}`);
-    else if ("photo" in c) items.push(`휴대폰 화면 ${c.photo} — ${PHOTOS[c.photo].desc}`);
     else if ("door" in c) items.push(`출입문 ${c.door} (문 소리 + 바깥 빗소리)`);
     else if ("clock" in c) items.push(`시각 ${c.clock}`);
     else if ("pano" in c)

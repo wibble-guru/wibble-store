@@ -644,6 +644,77 @@
   }
 }
 
+/* ---------------------------------------------------------------- 휴대폰 화면 (기능 확인용) */
+/* photo 큐 (view/PhoneScreen.tsx). 매장 화면·컷씬·CCTV 위, 시각과 대사창 사이에 세로 휴대폰 하나.
+ * bottom은 App.tsx가 대사창 높이에 맞춰 넣는다 (CCTV 모달과 같은 방식). 최종 디자인은 Figma에서 확정한 뒤 이 절만 바꾼다 */
+.phone-layer {
+  position: absolute;
+  top: max(60px, calc(env(safe-area-inset-top) + 48px));
+  left: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+  container-type: size;
+  pointer-events: none;
+}
+
+.phone {
+  /* 세로 휴대폰 비율, 남은 높이에 맞춘다 */
+  width: min(100cqw, 300px, calc(100cqh * 9 / 19));
+  aspect-ratio: 9 / 19;
+  padding: 3%;
+  border-radius: 24px;
+  background: #0d1112;
+  box-shadow: inset 0 0 0 1px #3a4446, 0 18px 40px rgb(0 0 0 / 0.55);
+  animation: fade-in 0.25s ease-out;
+}
+
+.phone-screen {
+  height: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #000;
+}
+
+/* 사진은 잘리지 않게 화면 안에 맞춘다 (가로 사진·영상도 그대로) */
+.phone-screen img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+/* 그림이 아직 없을 때: 어두운 빈 화면 */
+.phone-screen.empty {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: radial-gradient(ellipse at 50% 40%, var(--shade), var(--night) 80%);
+}
+
+.phone-placeholder {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.phone-id {
+  font: 700 11px/1.4 ui-monospace, monospace;
+  color: var(--glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone {
+    animation: none;
+  }
+}
+
 /* 개발용 큐 표시 (운영 빌드에는 없음) */
 .cue-debug {
   position: absolute;
