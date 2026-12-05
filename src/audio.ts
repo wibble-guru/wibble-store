@@ -1,6 +1,6 @@
 /**
  * Web Audio 공용 도구: 하나의 AudioContext, 소리 파일 불러오기, 페이드를 건 재생, 크로스페이드 반복.
- * 배경음(bgm.ts), 효과음(sfx.ts), 출입문 소리(door.ts)가 같이 쓴다. 모든 소리는 output()을 지나므로
+ * 배경음(bgm.ts), 환경음(amb.ts), 효과음(sfx.ts), 출입문 소리(door.ts)가 같이 쓴다. 모든 소리는 output()을 지나므로
  * stopAllAudio() 한 번으로 전부 정리된다 (결과를 보낼 때).
  *
  * - 브라우저는 사용자 입력 전에는 소리를 막는다. 첫 클릭·터치·키 입력 때 재생을 시작한다.
@@ -141,6 +141,17 @@ export function unmuteAudio() {
   const t = audioContext().currentTime;
   g.cancelScheduledValues(t);
   g.setValueAtTime(1, t);
+}
+
+/**
+ * 지금 값에서 value까지 fade초 동안 직선으로 옮긴다. 옮기는 중에 다시 불러도 그 자리에서 이어 간다.
+ * (setValueCurveAtTime과 섞어 쓰면 예외가 나므로, 이걸로 옮기는 GainNode에는 곡선을 걸지 않는다)
+ */
+export function rampTo(param: AudioParam, value: number, fade: number) {
+  const t = audioContext().currentTime;
+  param.cancelScheduledValues(t);
+  param.setValueAtTime(param.value, t);
+  param.linearRampToValueAtTime(value, t + Math.max(0.01, fade));
 }
 
 // ------------------------------------------------------------------ 재생

@@ -205,7 +205,7 @@ export const SFX = {
     steps: [0.215, 1.135, 1.955, 2.885, 3.705, 4.64],
   },
   "sensor-beep": { source: "library", side: "left", desc: "출입 센서 감지음" },
-  // CCTV 모달: 열기·닫기 소리(cctv-on, cctv-off)는 모달이 알아서 낸다
+  // CCTV 모달: 열기·닫기 소리(cctv-on, cctv-off)는 모달이 알아서 낸다 (view/CctvMonitor.tsx). 화면만 바뀔 때는 안 낸다
   "cctv-on": { source: "library", desc: "CCTV 모니터 켜짐 (모달 열림)" },
   "cctv-rewind": { source: "library", desc: "녹화 영상 되감기" },
   "cctv-save": { source: "library", desc: "화면 저장 비프음" },
@@ -215,14 +215,30 @@ export type SfxId = keyof typeof SFX;
 
 // ------------------------------------------------------------------ 환경음 (반복)
 
+/**
+ * file 칸 = public/soundTrack/ 안의 파일 이름. 채워진 환경음만 끊김 없이(크로스페이드) 반복한다 (src/amb.ts).
+ * 장소 기본(PLACE_AMB)은 장소가 바뀔 때 크로스페이드로 바뀌고, amb 큐는 그 위에 장면이 바뀔 때까지 겹친다.
+ * cctv-noise는 CCTV 모달이 열려 있는 동안 모달이 알아서 튼다.
+ *
+ * 빗소리 겹침 규칙: 배경음 rain.wav(bgm.ts)는 지금 장소의 빗소리(rain-in / rain-out)가 실제로 나기 시작하면 잦아든다.
+ * 문 너머 바깥 빗소리(door.ts)는 매장 밖에서 rain-out이 나는 동안 잦아든다. file이 없으면 지금처럼 그대로 난다.
+ */
+type Ambience = Sound & {
+  /**
+   * 이 환경음이 나는 동안 장소 기본 환경음과 배경음(bgm.ts)을 이 배율로 낮춘다 (0 = 끈다).
+   * 이 환경음의 file이 있을 때만 낮춘다
+   */
+  duck?: number;
+};
+
 export const AMB = {
   store: { source: "library", desc: "형광등 웅웅 + 냉장고 컴프레서. 매장 안 기본" },
   "rain-in": { source: "library", desc: "유리 너머 빗소리. 매장 안 기본" },
-  "fridge-only": { source: "library", desc: "다른 소리가 빠지고 냉장고 작동음만 (TRANSITION-01)" },
+  "fridge-only": { source: "library", desc: "다른 소리가 빠지고 냉장고 작동음만 (TRANSITION-01)", duck: 0 },
   "rain-out": { source: "library", desc: "바깥 빗소리, 젖은 길. 매장 밖 기본" },
   street: { source: "record", desc: "새벽 거리 (가능하면 실제 편의점 앞 현장 녹음)" },
-  "cctv-noise": { source: "library", desc: "녹화 영상 잡음. CCTV 모달이 열려 있는 동안, 매장 소리는 낮춘다" },
-} satisfies Record<string, Sound>;
+  "cctv-noise": { source: "library", desc: "녹화 영상 잡음. CCTV 모달이 열려 있는 동안, 매장 소리는 낮춘다", duck: 0.4 },
+} satisfies Record<string, Ambience>;
 export type AmbId = keyof typeof AMB;
 
 /** 장소별 기본 환경음 */
@@ -250,7 +266,7 @@ export type Speaker = keyof typeof SPEAKERS;
  *   hold: "scene" 이면 장면 끝까지(그 사이 다른 컷씬이 나오면 그쪽으로 바뀐다).
  *   frame: N 이면 두 장짜리 중 N번 그림만 넘김·효과음 없이 바로 보여 준다 (앞 장면의 컷씬을 이어 갈 때, 화면이 다시 꺼질 때)
  * - cctv: 모달을 열거나 장면을 바꾼다. null 이면 닫는다. 장면(노드)이 바뀌면 자동으로 닫힌다
- * - amb: 장소 기본 환경음 위에 덧씌운다. 장면이 바뀌면 풀린다
+ * - amb: 장소 기본 환경음 위에 덧씌운다. 장면이 바뀌면 풀린다 (src/amb.ts)
  * - photo: 휴대폰 화면(메신저·사진 앱) 안에 사진·영상을 띄운다. 지금은 자리만 잡혀 있다
  * - who: 바로 다음 대사를 말하는 사람. 대사창에 이름표로 붙는다
  * - door: 출입문이 열리고 닫힌다. 문 소리와 문 너머 바깥 빗소리를 크로스페이드로 묶어 낸다 (src/door.ts).
