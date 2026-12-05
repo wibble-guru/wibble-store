@@ -2,7 +2,8 @@ import type { TargetedPointerEvent } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import panoUrl from "../assets/store/pano.webp";
 import { BACKDROPS, FX, type BackdropId, type FxId } from "../game/media";
-import { FRAG, MONITOR, PANO, PANO_PX, STOPS, VERT, geometry, panoRectOnScreen, screenToPano } from "./projection";
+import propsUrl from "../assets/store/props/memo.png";
+import { FRAG, MEMO, MONITOR, PANO, PANO_PX, STOPS, VERT, geometry, panoRectOnScreen, screenToPano } from "./projection";
 
 type Props = {
   /** 바꿔 끼울 매장 배경 (media.ts BACKDROPS). 없으면 기본 배경. 바뀌면 새 그림을 다 받은 뒤 DISSOLVE_MS 동안 겹쳐 넘어간다 */
@@ -20,7 +21,17 @@ type Props = {
    * 모니터가 화면 안에 들어오면 테두리 빛과 「CCTV 보기」 버튼(키보드용)이 뜬다. 드래그로 둘러본 것은 누른 것으로 치지 않는다
    */
   onMonitor?: () => void;
+  /** 계산대 오른쪽 근무 일지 위 수칙 용지를 눌렀을 때 (projection.ts MEMO). 모니터와 같은 규칙, 버튼은 「근무 수칙 보기」 */
+  onMemo?: () => void;
 };
+
+/** 매장 화면에서 누를 수 있는 물건: 파노라마 위 자리와 키보드용 버튼 이름 */
+const SPOTS = {
+  monitor: { ...MONITOR, label: "CCTV 보기" },
+  memo: { ...MEMO, label: "근무 수칙 보기" },
+} as const;
+type SpotKey = keyof typeof SPOTS;
+const SPOT_KEYS = Object.keys(SPOTS) as SpotKey[];
 
 type GL = {
   gl: WebGLRenderingContext;
@@ -77,6 +88,12 @@ function loadImage(url: string) {
   });
 }
 
+/**
+ * 늘 놓여 있는 소품 (src/assets/store/props/): 배경 그림에 없는 물건을 같은 구도의 투명 그림으로 얹는다.
+ * 바꿔 끼우는 배경(pano_<id>.webp)도 같은 구도라 그대로 맞는다. 연출보다 아래
+ */
+const PROPS = [propsUrl];
+
 /** 배경 위에 연출 그림들을 겹친 한 장. 연출이 없으면 배경 그대로 */
 function compose(base: HTMLImageElement, layers: HTMLImageElement[]): HTMLImageElement | HTMLCanvasElement {
   if (!layers.length) return base;
@@ -97,10 +114,10 @@ const inRect = (r: { x0: number; x1: number; y0: number; y1: number }, x: number
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** 계산대 뒤에서 본 매장. 원통형 파노라마를 원근 보정해서 그린다 */
-export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonitor }: Props) {
+export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonitor, onMemo }: Props) {
   const src = (backdrop && backdropUrl(backdrop)) || panoUrl;
-  // 그림이 있는 연출만, FX 목록 순서대로 (뒤에 있는 것이 위)
-  const layers = FX_ORDER.filter((id) => fx?.includes(id)).flatMap((id) => FX_ART[id] ?? []);
+  // 소품, 그 위에 그림이 있는 연출만 FX 목록 순서대로 (뒤에 있는 것이 위)
+  const layers = [...PROPS, ...FX_ORDER.filter((id) => fx?.includes(id)).flatMap((id) => FX_ART[id] ?? [])];
   const layerKey = layers.join(" ");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const glRef = useRef<GL | null>(null);
@@ -109,13 +126,15 @@ export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonit
   const dragRef = useRef<{ x: number; y: number; yaw: number; moved: number } | null>(null);
   const onYawRef = useRef(onYaw);
   onYawRef.current = onYaw;
-  const onMonitorRef = useRef(onMonitor);
-  onMonitorRef.current = onMonitor;
+  // 지금 누를 수 있는 물건과 누르면 할 일 (없으면 못 누름)
+  const actions: Partial<Record<SpotKey, () => void>> = { monitor: onMonitor, memo: onMemo };
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
   const rootRef = useRef<HTMLDivElement>(null);
-  const spotRef = useRef<HTMLDivElement>(null);
-  const spotBtnRef = useRef<HTMLButtonElement>(null);
-  // 모니터가 화면 안에 보이는지 (테두리 빛·「CCTV 보기」 버튼). 위치는 draw마다 ref로 직접 옮기고, 이 값은 바뀔 때만 다시 그린다
-  const [monitorInView, setMonitorInView] = useState(false);
+  const spotRefs = useRef<Partial<Record<SpotKey, HTMLDivElement | null>>>({});
+  const btnRefs = useRef<Partial<Record<SpotKey, HTMLButtonElement | null>>>({});
+  // 화면 안에 보이는 물건들 ("monitor memo"처럼, 테두리 빛·버튼). 위치는 draw마다 ref로 직접 옮기고, 이 값은 바뀔 때만 다시 그린다
+  const [inView, setInView] = useState("");
   const [edges, setEdges] = useState({ start: false, end: false });
   const [fallback, setFallback] = useState(false);
 
@@ -145,43 +164,51 @@ export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonit
     setEdges({ start: yaw <= s[0] + 0.01, end: yaw >= s[s.length - 1] - 0.01 });
   }, [stops]);
 
-  /** 모니터 테두리 빛·「CCTV 보기」 버튼을 지금 시선에 맞춰 옮긴다 (draw마다) */
-  const placeMonitor = useCallback(() => {
+  /** 누를 수 있는 물건의 테두리 빛·버튼을 지금 시선에 맞춰 옮긴다 (draw마다) */
+  const placeSpots = useCallback(() => {
     const c = canvasRef.current;
-    const spot = spotRef.current;
-    const btn = spotBtnRef.current;
-    if (!c || !spot || !btn || !glRef.current?.ready || !onMonitorRef.current) return setMonitorInView(false);
+    if (!c || !glRef.current?.ready) return setInView("");
     const cssW = c.clientWidth || 1;
     const k = c.width / cssW;
-    const r = panoRectOnScreen(MONITOR.screen, c.width, geom(), yawRef.current, panini);
-    const cx = r ? (r.x0 + r.x1) / 2 / k : -1;
-    const inView = !!r && cx > 0 && cx < cssW && r.y1 > 0 && r.y0 < c.height;
-    setMonitorInView(inView);
-    if (!r || !inView) return;
-    Object.assign(spot.style, {
-      left: `${r.x0 / k}px`,
-      top: `${r.y0 / k}px`,
-      width: `${(r.x1 - r.x0) / k}px`,
-      height: `${(r.y1 - r.y0) / k}px`,
-    });
-    Object.assign(btn.style, { left: `${Math.min(cssW - 56, Math.max(56, cx))}px`, top: `${r.y0 / k - 8}px` });
+    const seen: SpotKey[] = [];
+    for (const key of SPOT_KEYS) {
+      const spot = spotRefs.current[key];
+      const btn = btnRefs.current[key];
+      if (!spot || !btn || !actionsRef.current[key]) continue;
+      const r = panoRectOnScreen(SPOTS[key].screen, c.width, geom(), yawRef.current, panini);
+      const cx = r ? (r.x0 + r.x1) / 2 / k : -1;
+      if (!r || cx <= 0 || cx >= cssW || r.y1 <= 0 || r.y0 >= c.height) continue;
+      seen.push(key);
+      Object.assign(spot.style, {
+        left: `${r.x0 / k}px`,
+        top: `${r.y0 / k}px`,
+        width: `${(r.x1 - r.x0) / k}px`,
+        height: `${(r.y1 - r.y0) / k}px`,
+      });
+      Object.assign(btn.style, { left: `${Math.min(cssW - 64, Math.max(64, cx))}px`, top: `${r.y0 / k - 8}px` });
+    }
+    setInView(seen.join(" "));
   }, [geom, panini]);
 
-  /** 화면 위 한 점(clientX·Y)이 모니터 위인지. 셰이더(FRAG)와 같은 수식으로 파노라마 좌표를 구해 MONITOR.hit 안인지 본다 */
-  const hitMonitor = useCallback(
-    (clientX: number, clientY: number) => {
+  /** 화면 위 한 점(clientX·Y)에 있는 누를 수 있는 물건. 셰이더(FRAG)와 같은 수식으로 파노라마 좌표를 구해 hit 안인지 본다 */
+  const hitSpot = useCallback(
+    (clientX: number, clientY: number): SpotKey | null => {
       const c = canvasRef.current;
-      if (!c || !glRef.current?.ready) return false;
+      if (!c || !glRef.current?.ready) return null;
       const rect = c.getBoundingClientRect();
       const k = c.width / (rect.width || 1);
       const p = screenToPano((clientX - rect.left) * k, (clientY - rect.top) * k, c.width, geom(), yawRef.current, panini);
-      return !!p && inRect(MONITOR.hit, p.u * PANO_PX.w, p.t * PANO_PX.h);
+      if (!p) return null;
+      return SPOT_KEYS.find((key) => actionsRef.current[key] && inRect(SPOTS[key].hit, p.u * PANO_PX.w, p.t * PANO_PX.h)) ?? null;
     },
     [geom, panini],
   );
 
-  /** 마우스가 모니터 위: 손가락 모양 + 테두리 빛 강하게 (다시 그리지 않고 class만) */
-  const setHover = (on: boolean) => rootRef.current?.classList.toggle("monitor-hover", on);
+  /** 마우스가 물건 위: 손가락 모양 + 그 물건 테두리 빛 강하게 (다시 그리지 않고 class만) */
+  const setHover = (key: SpotKey | null) => {
+    rootRef.current?.classList.toggle("spot-hover", !!key);
+    for (const k of SPOT_KEYS) spotRefs.current[k]?.classList.toggle("hover", k === key);
+  };
 
   const draw = useCallback(() => {
     const g = glRef.current;
@@ -204,8 +231,8 @@ export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonit
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, g.tex[1 - g.cur]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    placeMonitor();
-  }, [clampYaw, geom, panini, placeMonitor]);
+    placeSpots();
+  }, [clampYaw, geom, panini, placeSpots]);
 
   const animateTo = useCallback(
     (target: number) => {
@@ -352,12 +379,12 @@ export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonit
     return () => ro.disconnect();
   }, [draw, updateEdges]);
 
-  // 모니터를 누를 수 있게 되거나(모달이 닫힘) 못 누르게 되면 테두리 빛·버튼을 다시 맞춘다
-  const monitorOn = !!onMonitor;
+  // 물건을 누를 수 있게 되거나(모달이 닫힘) 못 누르게 되면 테두리 빛·버튼을 다시 맞춘다
+  const usable = SPOT_KEYS.filter((k) => actions[k]).join(" ");
   useEffect(() => {
-    placeMonitor();
-    if (!monitorOn) setHover(false);
-  }, [monitorOn, placeMonitor]);
+    placeSpots();
+    setHover(null);
+  }, [usable, placeSpots]);
 
   // 장면이 바뀌면 그 방향으로
   useEffect(() => {
@@ -382,11 +409,11 @@ export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonit
     const c = canvasRef.current;
     if (!c) return;
     if (!drag) {
-      if (e.pointerType === "mouse") setHover(!!onMonitorRef.current && hitMonitor(e.clientX, e.clientY));
+      if (e.pointerType === "mouse") setHover(hitSpot(e.clientX, e.clientY));
       return;
     }
     drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.x, e.clientY - drag.y));
-    if (drag.moved >= TAP_PX) setHover(false);
+    if (drag.moved >= TAP_PX) setHover(null);
     const dpr = c.width / c.getBoundingClientRect().width;
     yawRef.current = drag.yaw - ((e.clientX - drag.x) * dpr) / geom().f;
     draw();
@@ -396,10 +423,11 @@ export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonit
     if (!drag) return;
     dragRef.current = null;
     updateEdges();
-    // 거의 움직이지 않고 뗐으면 누른 것: 모니터 위면 CCTV를 켠다. 드래그하다 모니터 위에서 뗀 것은 아니다
-    if (drag.moved < TAP_PX && onMonitorRef.current && hitMonitor(e.clientX, e.clientY)) {
-      setHover(false);
-      onMonitorRef.current();
+    // 거의 움직이지 않고 뗐으면 누른 것: 모니터 위면 CCTV, 수칙 용지 위면 수칙을 연다. 드래그하다 물건 위에서 뗀 것은 아니다
+    const key = drag.moved < TAP_PX ? hitSpot(e.clientX, e.clientY) : null;
+    if (key) {
+      setHover(null);
+      actionsRef.current[key]?.();
     }
   }
   function onPointerCancel() {
@@ -416,23 +444,35 @@ export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonit
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
-      onPointerLeave={() => setHover(false)}
+      onPointerLeave={() => setHover(null)}
       // WebGL이 없으면 원근 보정 없이 배경으로. 연출도 같은 크기로 겹친다 (CSS는 먼저 쓴 그림이 위)
       style={fallback ? { backgroundImage: [...layers].reverse().concat(src).map((u) => `url(${u})`).join(", ") } : undefined}
     >
       <canvas ref={canvasRef} aria-hidden="true" />
-      {/* 계산대 위 CCTV 모니터 테두리 빛. 누르는 것은 위 포인터 처리가 투영 수식으로 판정한다 */}
-      <div ref={spotRef} className="monitor-spot" hidden={!onMonitor || !monitorInView} aria-hidden="true" />
-      {/* 키보드·화면 읽기용: 모니터가 보일 때 (WebGL이 없으면 늘). 엔터·스페이스는 대사 넘기기 대신 이 버튼을 누른다 */}
-      <button
-        ref={spotBtnRef}
-        className={`monitor-open${fallback ? " static" : ""}`}
-        hidden={!onMonitor || !(monitorInView || fallback)}
-        data-native-keys
-        onClick={() => onMonitorRef.current?.()}
-      >
-        CCTV 보기
-      </button>
+      {SPOT_KEYS.flatMap((key) => {
+        const seen = inView.split(" ").includes(key);
+        return [
+          // 계산대 위 물건 테두리 빛. 누르는 것은 위 포인터 처리가 투영 수식으로 판정한다
+          <div
+            key={`${key}-glow`}
+            ref={(el) => void (spotRefs.current[key] = el)}
+            className="spot-glow"
+            hidden={!actions[key] || !seen}
+            aria-hidden="true"
+          />,
+          // 키보드·화면 읽기용: 물건이 보일 때 (WebGL이 없으면 늘). 엔터·스페이스는 대사 넘기기 대신 이 버튼을 누른다
+          <button
+            key={`${key}-open`}
+            ref={(el) => void (btnRefs.current[key] = el)}
+            className={`spot-open spot-${key}${fallback ? " static" : ""}`}
+            hidden={!actions[key] || !(seen || fallback)}
+            data-native-keys
+            onClick={() => actionsRef.current[key]?.()}
+          >
+            {SPOTS[key].label}
+          </button>,
+        ];
+      })}
       <button className="look look-prev" aria-label="왼쪽 보기" disabled={edges.start} onClick={() => step(-1)}>
         ‹
       </button>

@@ -100,6 +100,11 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
     - 큐가 없을 때 모니터를 누르면 네 칸 모두 대기 화면이다. 이렇게 켠 것도 다음 `cctv` 큐·`null` 큐·장면 전환이 오면 풀린다(장면이 바뀌면 닫힌다).
     - 매장 밖(휴대폰으로 받아 보는 화면)에서는 「닫기」 버튼으로 닫을 수만 있다. 누를 모니터가 없어서 다시 켜지는 것은 다음 `cctv` 큐뿐이다. 컷씬이 떠 있는 동안에도 모니터를 누를 수 없다.
     - 모니터 자리는 `src/view/projection.ts`의 `MONITOR`(pano.webp 픽셀 사각형)이고, 누른 화면 좌표를 셰이더와 같은 수식(`screenToPano`)으로 파노라마 좌표로 되돌려 판정한다. 배경 그림을 바꿔 모니터 자리가 달라지면 이 값을 고친다.
+- 야간 근무 수칙은 A4 종이 한 장으로 뜬다(`src/view/MemoSheet.tsx`, 내용은 `src/game/rules.ts`). 인쇄된 수칙 6개와 ※ 주석, 그 아래 파란 볼펜 글씨 두 줄. 손글씨 글꼴은 번들하지 않아서 기기에 나눔손글씨 펜 같은 글꼴이 없으면 기울인 파란 글씨로 나온다.
+  - `{ memo: true }` 큐로 펼치고 `{ memo: false }`로 접는다. INTRO에서 「계산대에는 … A4 용지 한 장이 놓여 있다.」 다음 줄에 펼치고, 「용지를 근무 일지 사이에 끼워 둔다.」에서 접는다. 펼칠 때 `paper` 소리를 낸다.
+  - CCTV와 같은 규칙: 「닫기」(또는 Esc)로 접으면 다음 `memo` 큐까지 접혀 있고, 매장 안에서 계산대 오른쪽 날개(CCTV 모니터 왼쪽, 컵 옆)의 근무 일지를 누르거나 키보드용 「근무 수칙 보기」로 언제든 다시 펼친다. 장면이 바뀌면 접힌다.
+  - 근무 일지와 용지는 배경 그림에 없어서 `src/assets/store/props/memo.png`(파노라마와 같은 구도의 투명 그림)로 모든 배경 위에 늘 얹는다. 원래 그림 왼쪽 계산대의 용지는 대사창에 가려서 누를 수 없다. 누르는 자리는 `projection.ts`의 `MEMO`.
+  - CCTV·수칙·휴대폰 화면 중 하나가 떠 있거나 컷씬이 덮고 있으면 모니터도 근무 일지도 누를 수 없다(한 번에 하나만).
   - 카메라별 기준 구도 가이드는 `3d/cuts.py`의 `cctv-cam1` `cctv-cam2` `cctv-cam4` `cctv-cam5f` `cctv-cam5r`로 렌더한다.
 - 컷씬은 붙어 있다(`src/view/Cutscene.tsx`). 그림은 `src/assets/cuts/`에 id 이름으로 넣으면 코드 수정 없이 붙는다. 지금 `media.ts`의 `CUTS` 11개 모두 그림이 있다(한 장: `q2a-under` `q4-floor`, 나머지는 두 장). 대본에서 쓰는 것은 `q1d-send` `q2a-under` `q4-floor` `q4-phone` `q5d-door` `exit-phone`이고, `q1a-box` `q4a-lock` `go-out` `exit-door` `exit-reflection`은 대본에서 뺐지만 그림은 남아 있다.
   - `q2a-under.webp` 한 장(.gif .png .jpg .avif도 됨, 움직이는 그림 가능) → 그대로 보여 준다
@@ -125,6 +130,7 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
 - 소리: 배경음은 `public/soundTrack/`의 `idle.wav`와 `rain.wav`를 결과 전까지 장소와 상관없이 계속 반복한다(`src/bgm.ts`). 효과음(`SFX`)과 환경음(`AMB`)은 `media.ts`의 `file` 칸에 `public/soundTrack/` 파일 이름이 채워진 것만 나고, 비어 있으면 조용히 넘어간다(지금 환경음 파일은 0개). 결과를 보내는 순간 모든 소리를 정리한다.
   - 환경음(`src/amb.ts`): 장소 기본 `PLACE_AMB`(매장 안 `store`+`rain-in`, 밖 `rain-out`+`street`)를 끊김 없이 반복하고 장소가 바뀌면 크로스페이드로 바꾼다. `amb` 큐는 그 위에 장면이 바뀔 때까지 겹친다. `duck`이 있는 환경음(`fridge-only`, `cctv-noise`)이 나는 동안 장소 기본 환경음과 배경음을 낮춘다.
   - 빗소리 겹침: 배경음 `rain.wav`는 지금 장소의 `rain-in`/`rain-out`이 실제로 나는 동안 잦아든다. 문 너머 바깥 빗소리(`door`)는 매장 밖에서 `rain-out`이 나는 동안 잦아든다. 파일이 없으면 지금처럼 그대로 난다.
+  - 수칙 용지는 펼칠 때(`memo` 큐, 근무 일지를 눌러 펼칠 때) `paper`를 낸다.
   - CCTV 모달은 열릴 때 `cctv-on`을 내고(화면만 바뀔 때는 안 냄, 플레이어가 모니터로 열 때도 냄, 닫을 때는 소리 없음), 열려 있는 동안 `cctv-noise`를 깐다.
 - 자리만 잡혀 있는 큐는 이제 없다(`fx`·`photo`·`amb`도 모두 화면·소리에 나온다). 그림·소리 파일이 아직 없는 항목만 휴대폰은 빈 화면, 연출은 안 그림, 환경음·효과음은 무음으로 넘어간다. 개발 서버에서만 화면 왼쪽 위에 현재 큐가 글자로 뜬다. 컷씬과 CCTV 모달의 최종 디자인은 Figma에서 확정한 뒤 만든다(휴대폰 화면 틀은 주인공 휴대폰 아이폰 6, 주운 휴대폰 갤럭시 S8 목업으로 정했다).
 - 제작용 목록은 `pnpm cues`로 만드는 `docs/CUES.md`를 본다. 그림 프롬프트와 효과음 느낌은 노션의 「에셋·연출 제작 목록 — v4.1」에 있다.
@@ -142,11 +148,13 @@ src/
   App.tsx               화면 흐름: 연결 → 타이틀 → 장면 → 결과
   game/engine.ts        상태·조건·점수·유형 판정 (순수 함수)
   game/script.ts        스토리 데이터 + 연출 큐 위치
+  game/rules.ts         야간 근무 수칙 용지 내용
   game/media.ts         연출 목록 (컷씬, CCTV 칸·장면, 휴대폰 화면, 화면 연출, 매장 배경, 효과음, 환경음, 말하는 사람)
   view/PanoramaView.tsx 원근 보정 매장 화면
   view/CctvMonitor.tsx  CCTV 모달 (4분할 모니터)
   view/Cutscene.tsx     컷씬 (한 장 / 두 장 넘김 / 빈 화면)
   view/PhoneScreen.tsx  휴대폰 화면 (photo 큐, 휴대폰 틀 안의 사진 한 장 / 빈 화면)
+  view/MemoSheet.tsx    야간 근무 수칙 용지 (memo 큐, 근무 일지를 눌러 펼침)
   view/projection.ts    투영 수식, 파노라마 규격, 시선 칸
   audio.ts              Web Audio 공용 도구 (AudioContext 하나, 파일 불러오기, 페이드·크로스페이드 반복, 모노 출력 자동 전환, stopAllAudio)
   bgm.ts                배경음 (idle.wav + rain.wav 무한 반복)
@@ -154,12 +162,13 @@ src/
   sfx.ts                효과음 재생 (media.ts SFX 중 file이 있는 것만)
   spatial.ts            좌우 위치: 출입문 쪽·화장실 쪽에 고정된 소리가 시선 방향을 따라 움직임, 걸어가는 소리
   door.ts               출입문 큐: 문 소리 + 문 너머 바깥 빗소리 크로스페이드
-  assets/store/         매장 파노라마 pano.webp, 바꿔 끼우는 배경 pano_<id>.webp, 매장 밖 outside.webp
+  assets/store/         매장 파노라마 pano.webp, 바꿔 끼우는 배경 pano_<id>.webp, 매장 밖 outside.webp, props/ 늘 얹는 소품(근무 일지)
   assets/cuts/          컷씬 그림 (id 이름)
   assets/cctv/          CCTV 장면 그림 (SHOTS id 이름), idle/ 카메라별 대기 화면 (CAMS id 이름)
   assets/fx/            매장 화면 위 연출 그림 (id 이름, 파노라마와 같은 구도의 투명 그림. 아직 없음)
   assets/photos/        휴대폰 화면 그림 (id 이름)
-  styles.css            팔레트(MOOD.md), 세로·가로 레이아웃
+  assets/fonts/         UI 글꼴 Neo둥근모 Code (neodgm_code.woff2, OFL 1.1 — neodgm-OFL.txt)
+  styles.css            팔레트(MOOD.md), 세로·가로 레이아웃, 옛날 단말 UI(--retro-*)
 public/soundTrack/      배경음·효과음·출입문 소리 파일
 scripts/coverage.ts     선택 조합 전수 검사
 scripts/cues.ts         큐 시트(docs/CUES.md) 생성
@@ -168,6 +177,6 @@ scripts/cues.ts         큐 시트(docs/CUES.md) 생성
 
 훅은 `preact/hooks`에서 가져온다. Preact 코어에는 `StrictMode`가 없고, 마운트 때 `autoFocus`를 대신 처리해 주지 않으므로 필요하면 ref로 직접 `focus()`한다.
 
-조작: 대사는 대사창 클릭·터치나 Enter·Space로 한 줄씩 넘긴다. Enter를 누르고 있어도 한 줄만 넘어간다. 선택지는 클릭하거나 숫자키 1~4(숫자패드 포함)로 고른다. CCTV 모달은 Esc나 「닫기」 버튼으로 닫고, 매장 화면의 모니터(또는 「CCTV 보기」)로 켠다. 「CCTV 보기」·「닫기」 버튼에 포커스가 있을 때는 Enter·Space가 대사 대신 그 버튼을 누른다(`data-native-keys`).
+조작: 대사는 대사창 클릭·터치나 Enter·Space로 한 줄씩 넘긴다. Enter를 누르고 있어도 한 줄만 넘어간다. 선택지는 클릭하거나 숫자키 1~4(숫자패드 포함)로 고른다. CCTV 모달은 Esc나 「닫기」 버튼으로 닫고, 매장 화면의 모니터(또는 「CCTV 보기」)로 켠다. 근무 수칙도 같다: 계산대 오른쪽의 근무 일지(또는 「근무 수칙 보기」)로 펼치고 Esc·「닫기」로 접는다. 「CCTV 보기」·「근무 수칙 보기」·「닫기」 버튼에 포커스가 있을 때는 Enter·Space가 대사 대신 그 버튼을 누른다(`data-native-keys`).
 
 화면 디자인(대사창, 선택지, 타이틀)은 기능 확인용이다. 실제 UI는 Figma에서 확정한 뒤 바꾼다.

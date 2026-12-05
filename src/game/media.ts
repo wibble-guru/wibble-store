@@ -333,6 +333,12 @@ export type Speaker = keyof typeof SPEAKERS;
  *   cut과 같은 규칙: hold = 이 대사부터 몇 줄 동안 보일지 (기본 1), "scene" 이면 장면 끝까지.
  *   그 사이 다른 photo가 나오면 그쪽으로 바뀌고, photo: null 이면 바로 닫는다. 장면이 바뀌면 닫힌다.
  *   (사진을 보는 동안 hold로 잡고, 휴대폰을 내려놓거나 실제 매장을 보는 줄에서 끝나게 둔다)
+ * - memo: 야간 근무 수칙 용지(src/game/rules.ts)를 펼친다(true)·접는다(false). CCTV 모달과 같은 자리(시각과 대사창 사이)에 뜨고
+ *   펼칠 때 종이 소리(paper)를 낸다. 장면이 바뀌면 접힌다. CCTV와 같은 규칙으로 플레이어도 다룬다:
+ *   · 닫기(또는 Esc)로 접으면 다음 memo 큐까지 접혀 있다
+ *   · 매장 안에서 계산대 오른쪽(CCTV 모니터 왼쪽)의 근무 일지를 누르거나 「근무 수칙 보기」로 언제든 다시 펼친다.
+ *     이렇게 펼친 것은 다음 memo 큐·장면 전환에서 풀린다
+ *   · CCTV·수칙·휴대폰 화면 중 하나가 떠 있거나 컷씬이 덮고 있으면 모니터·근무 일지를 누를 수 없다
  * - who: 바로 다음 대사를 말하는 사람. 대사창에 이름표로 붙는다
  * - door: 출입문이 열리고 닫힌다. 문 소리와 문 너머 바깥 빗소리를 크로스페이드로 묶어 낸다 (src/door.ts).
  *   open 하면 빗소리가 장면이 바뀌어도 계속 이어지다가 close 때 잦아든다. close가 없으면 진행이 끝날 때까지.
@@ -357,6 +363,7 @@ export type Cue =
   | { sfx: SfxId; wait?: boolean; walk?: [Spot, Spot] }
   | { amb: AmbId }
   | { photo: PhotoId | null; hold?: number | "scene" }
+  | { memo: boolean }
   | { who: Speaker }
   | { door: "open" | "close" }
   | { clock: string }
