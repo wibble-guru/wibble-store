@@ -265,10 +265,12 @@ export const SFX = {
 } satisfies Record<string, Sound>;
 export type SfxId = keyof typeof SFX;
 /**
- * 자동문 소리 트랙. 매장 화면의 자동문 그림은 이 소리가 끝날 때 닫힌다 (door: "close", doorView 큐).
- * door-open처럼 열림 → 빗소리 → 닫힘이 한 파일에 든 트랙이면 그 끝, 닫힘만 든 트랙(door-close)이면 닫힘이 끝날 때
+ * 자동문 소리 트랙. 매장 화면의 자동문 그림은 이 소리가 끝나기 DOOR_CLOSE_LEAD초 전에 닫히기 시작한다 (door: "close", doorView 큐).
+ * door-open처럼 열림 → 빗소리 → 닫힘이 한 파일에 든 트랙이면 그 끝, 닫힘만 든 트랙(door-close)이면 닫힘이 끝날 때가 기준이다
  */
 export const DOOR_SFX: readonly SfxId[] = ["door-chime", "door-open", "door-open-dry", "door-close", "door-close-dry"];
+/** 자동문 그림을 문 소리가 끝나기 몇 초 전에 닫힌 그림으로 바꾸기 시작할지 */
+export const DOOR_CLOSE_LEAD = 0.7;
 
 // ------------------------------------------------------------------ 환경음 (반복)
 
@@ -349,10 +351,10 @@ export type Speaker = keyof typeof SPEAKERS;
  *   open 하면 빗소리가 장면이 바뀌어도 계속 이어지다가 close 때 잦아든다. close가 없으면 진행이 끝날 때까지.
  *   문 소리는 열 때만 낸다. 닫힐 때 문 소리가 필요하면 { sfx: "door-close" }를 따로 둔다.
  *   매장 화면의 자동문 그림도 같이 바뀐다: open이면 문이 열린 그림(src/assets/store/props/door-open.png)을 겹치고
- *   close면 걷는다(짧은 디졸브). close는 같은 줄의 문 소리(DOOR_SFX, 파일 있는 것. 보통 door-close)가 끝날 때 걷고,
+ *   close면 걷는다(짧은 디졸브). close는 같은 줄의 문 소리(DOOR_SFX, 파일 있는 것. 보통 door-close)가 끝나기 DOOR_CLOSE_LEAD(0.7)초 전에 걷고,
  *   그 줄에 문 소리가 없으면 바로 걷는다. 열린 채로 장면이 바뀌어도 그대로, 진행이 끝나면 닫힌 그림으로 돌아온다
  * - doorView: "open": 소리 없이 매장 화면의 자동문만 열린 그림으로 보여 준다. 손님이 드나드는 줄(차임·문 소리가 나는 줄)에 둔다.
- *   그 줄의 문 소리(DOOR_SFX, 파일 있는 것)가 끝날 때 닫힌다. 한 트랙에 열림 → 닫힘이 다 든 door-open이면 트랙 끝에서.
+ *   그 줄의 문 소리(DOOR_SFX, 파일 있는 것)가 끝나기 DOOR_CLOSE_LEAD(0.7)초 전에 닫힌다. 한 트랙에 열림 → 닫힘이 다 든 door-open이면 트랙 끝 기준.
  *   대사를 넘겨도, 장면이 바뀌어도 소리가 끝날 때까지는 열려 있다. 그 줄에 문 소리가 없으면 다음 줄로 넘어갈 때 닫힌다.
  *   장면 첫 줄이면 장면 앞 소리(intro)의 문 소리를 따르고, 앞 소리가 나는 동안에도 열려 있다.
  *   door 큐로 열려 있는 동안은 계속 열려 있다

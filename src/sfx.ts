@@ -37,6 +37,21 @@ export function preloadSfx() {
  * 소리가 끝나면 풀리는 Promise를 돌려준다 (파일이 없거나 못 틀면 바로 풀린다)
  */
 export function playSfx(id: SfxId, walk?: Walk): Promise<void> {
+  return playSfxTimed(id, walk).done;
+}
+
+/**
+ * playSfx와 같이 틀고, 끝나기 lead초 전에 풀리는 nearEnd도 함께 돌려준다 (소리가 lead초보다 짧으면 시작하자마자).
+ * 소리가 일찍 끝나거나(정리) 못 틀면 nearEnd도 그때 풀린다
+ */
+export function playSfxTimed(id: SfxId, walk?: Walk, lead = 0): { done: Promise<void>; nearEnd: Promise<void> } {
+  let near = () => {};
+  const nearEnd = new Promise<void>((r) => (near = r));
+  const done = startSfx(id, walk, lead, () => near()).finally(() => near());
+  return { done, nearEnd };
+}
+
+function startSfx(id: SfxId, walk: Walk | undefined, lead: number, onNearEnd: () => void): Promise<void> {
   const { file, volume = 1, skip = 0, side, steps } = entry(id);
   if (!file) return Promise.resolve();
   const epoch = soundEpoch();
@@ -57,6 +72,7 @@ export function playSfx(id: SfxId, walk?: Walk): Promise<void> {
       };
       const src = playBuffer(buffer, gain, ctx.currentTime, fade, skip);
       const timers: number[] = [];
+      if (lead > 0) timers.push(window.setTimeout(onNearEnd, Math.max(0, length - lead) * 1000));
       if (moving && walk && steps) {
         const n = steps.length;
         steps.forEach((at, i) => {

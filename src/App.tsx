@@ -25,6 +25,7 @@ import {
   type AmbId,
   type BackdropId,
   type Cue,
+  DOOR_CLOSE_LEAD,
   DOOR_SFX,
   type CutId,
   type FxId,
@@ -45,7 +46,7 @@ import { setAmbience, stopAmbience } from "./amb";
 import { setListenerYaw, setSpatialCentered } from "./spatial";
 import { startBgm } from "./bgm";
 import { closeDoor, openDoor, preloadDoor, resetDoor } from "./door";
-import { hasSfxFile, playSfx, preloadSfx } from "./sfx";
+import { hasSfxFile, playSfxTimed, preloadSfx } from "./sfx";
 import { game } from "./wibble";
 
 type Phase =
@@ -351,7 +352,8 @@ function Play({
     };
   }, []);
   /**
-   * 한 줄(또는 장면 앞 소리)의 소리 큐를 틀고 자동문 그림을 맞춘다. 문 그림은 문 소리 트랙(DOOR_SFX, 파일 있는 것)이 끝날 때 닫는다:
+   * 한 줄(또는 장면 앞 소리)의 소리 큐를 틀고 자동문 그림을 맞춘다. 문 그림은 문 소리 트랙(DOOR_SFX, 파일 있는 것)이
+   * 끝나기 DOOR_CLOSE_LEAD초 전에 닫는다:
    * - 열림→닫힘이 한 트랙(door-open 등)이면 그 트랙 끝, 열림·빗소리·닫힘이 따로면(door 큐 + door-close) 닫힘 트랙 끝
    * - door: "close"인데 그 줄에 문 소리가 없으면 바로 닫는다 (door.ts의 close는 문 소리 없이 빗소리만 잦아든다)
    * - doorView인데 그 줄에 문 소리가 없으면 다음 줄로 넘어갈 때(lineGone) 닫는다
@@ -364,9 +366,9 @@ function Play({
     for (const c of cues) {
       const played = runSound(c, onLook);
       if (!played || !("sfx" in c)) continue;
-      sounds.push(played);
-      if (c.wait) waits.push(played);
-      if (DOOR_SFX.includes(c.sfx) && hasSfxFile(c.sfx)) doorSounds.push(played);
+      sounds.push(played.done);
+      if (c.wait) waits.push(played.done);
+      if (DOOR_SFX.includes(c.sfx) && hasSfxFile(c.sfx)) doorSounds.push(played.nearEnd);
     }
     const door = doorSounds.length ? Promise.all(doorSounds) : null;
     for (const c of cues) {
@@ -702,10 +704,11 @@ function CueDebug({
  * 소리 큐 실행: 효과음, 출입문(문 소리 + 바깥 빗소리). 다른 큐는 화면 쪽에서 처리한다.
  * 걸어가는 효과음(walk)은 걸음마다 onLook으로 시선을 걷는 사람 쪽으로 돌린다
  */
-function runSound(c: Cue, onLook: (deg: number) => void): Promise<void> | undefined {
+function runSound(c: Cue, onLook: (deg: number) => void): ReturnType<typeof playSfxTimed> | undefined {
   if ("sfx" in c) {
     const walk = c.walk && { from: SPOTS[c.walk[0]], to: SPOTS[c.walk[1]], onStep: onLook };
-    return playSfx(c.sfx, walk);
+    // 문 소리는 끝나기 DOOR_CLOSE_LEAD초 전에 문 그림을 닫으려고 nearEnd를 같이 받는다
+    return playSfxTimed(c.sfx, walk, DOOR_SFX.includes(c.sfx) ? DOOR_CLOSE_LEAD : 0);
   }
   if ("door" in c) (c.door === "open" ? openDoor : closeDoor)();
 }
