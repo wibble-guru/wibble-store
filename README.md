@@ -38,14 +38,16 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
 
 ## 매장 화면 (원근 보정)
 
-배경은 늘 계산대 뒤에서 본 매장이다(`src/view/PanoramaView.tsx`).
+매장 안 장면의 배경은 계산대 뒤에서 본 매장이다(`src/view/PanoramaView.tsx`).
 
 - 240° 원통형 파노라마(`src/assets/store/pano.webp`)를 화면 픽셀마다 다시 투영해 **직선이 곧게 보이는 원근 화면**으로 그린다(WebGL). 이게 기본값이고, `panini` 값을 주면 가장자리 늘어남을 줄일 수 있다.
 - 화면 비율을 따라간다: 모바일 세로(가로 화각 약 49°) / PC 16:9(약 111°).
 - 장면마다 `look`(정면·출입문·화장실·CCTV …)으로 시선을 돌리고, 플레이어는 ‹ › 버튼이나 드래그로 둘러볼 수 있다. 버튼이 멈추는 칸은 세로 5칸, 가로 3칸(`src/view/projection.ts`의 `STOPS`).
 - 지금 파노라마는 annotation 저장소의 `panorama-v6.webp`(2016×780)다. 3D 블록아웃 렌더를 가이드로 생성해 구도가 같다. 배경을 바꿀 때도 **같은 240° 원통형 구도**(3D 렌더와 겹치는 그림)여야 맞게 보정된다.
-  - 3D 모델과 렌더: annotation 저장소 `design/Game gate/night-store-scene/3d/`
-  - 분위기·팔레트: 같은 폴더의 `mood/MOOD.md`
+  - 3D 모델과 가이드 렌더 스크립트: 이 저장소의 `3d/` (사용법은 `3d/README.md`)
+  - 분위기·팔레트: annotation 저장소 `design/Game gate/night-store-scene/mood/MOOD.md`
+- 매장 배경 바꿔 끼우기: `pano` 큐로 같은 구도의 다른 그림 `src/assets/store/pano_<id>.webp`(id는 `media.ts`의 `BACKDROPS`)로 짧게 디졸브해 바꾼다. 지금은 과자 장면의 `pano_wSnack.webp`(바닥에 봉지 하나), `pano_wSnacks.webp`(두 개)가 있다. 장면이 바뀌면 기본 배경으로 돌아온다.
+- 매장 밖 장면(`place: "outside"`)은 파노라마 대신 길 건너에서 본 매장 그림 한 장(`src/assets/store/outside.webp`)으로 화면을 덮는다. 시선 돌리기는 없고, 효과음의 좌우 위치도 가운데로 모인다.
 
 ## 스토리 데이터
 
@@ -66,30 +68,42 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
 대본 `lines` 안에서 대사 **바로 앞**에 큐를 두면, 그 대사가 화면에 나올 때 실행된다. 쓸 수 있는 id는 `src/game/media.ts`의 목록뿐이다(타입 검사).
 
 ```ts
-{ sfx: "snack-drop" }, "툭.",
-{ cut: "q1-pickup", hold: 4 }, "과자를 주워 제자리에 올려놓는다.",
-{ cctv: "q2c-replay" }, { sfx: "cctv-rewind" }, "조금 전 영상으로 되돌린다.",
+{ sfx: "snack-drop" }, { pano: "wSnack", afterSfx: true }, "툭.",
+{ cut: "q4-floor", hold: 3 }, "계산대 아래에 검은색 휴대폰 하나가 놓여 있다.",
+{ cctv: "q2c-replay" }, { sfx: "cctv-rewind" }, "계산대 앞에서 손님이 한 발 물러난다.",
 { who: "manager" }, "\"몇 시쯤이요?\"",
 { sfx: "msg" }, { photo: "q6c-frame" }, "점장이 멈췄던 한 프레임을 캡처해 보낸다.",
 ```
 
 | 큐 | 뜻 |
 |---|---|
-| `cut` | 1인칭 동작 컷씬. 매장 화면을 덮고 `hold`줄(기본 1) 동안 보인다. 장면이 바뀌면 닫힌다 |
+| `cut` | 1인칭 동작 컷씬. 매장 화면을 덮고 `hold`줄(기본 1, `"scene"`이면 장면 끝까지) 동안 보인다. `frame: N`이면 두 장 중 N번만 넘김 없이 보여 준다. 장면이 바뀌면 닫힌다 |
 | `cctv` | CCTV 모달을 열거나 화면을 바꾼다. `null`이면 닫는다. 장면이 바뀌면 자동으로 닫힌다 |
 | `fx` | 매장 화면 위에 얹는 연출 (터진 거품, 안내판, 발자국 …) |
 | `photo` | 휴대폰 화면(메신저·사진 앱) 안의 사진·영상 |
+| `pano` | 매장 배경을 `BACKDROPS`의 그림으로 바꿔 끼운다. `null`이면 기본 배경. `afterSfx: true`면 같은 줄 효과음이 끝난 뒤 바꾼다 |
 | `who` | 다음 대사를 말하는 사람. 대사창에 이름표(점장·나·손님)로 붙는다. 메시지 카드와 회상 대사에는 안 붙인다 |
-| `sfx` / `amb` | 효과음 / 덧씌우는 환경음. 기본 환경음은 장소(`place`)가 정한다 |
+| `sfx` | 효과음. `wait: true`면 소리가 끝날 때까지 대사를 숨기고 멈춘다. `walk: [출발, 도착]`이면 걸음마다 소리 위치와 시선을 옮긴다 |
+| `door` | 출입문 `open` / `close`. 문 소리와 문 너머 바깥 빗소리를 묶어 낸다. 빗소리는 `close`까지 장면이 바뀌어도 이어진다 |
+| `clock` | 장면 중간에 화면 위 시각을 바꾼다 |
+| `amb` | 장소 기본 환경음 위에 덧씌우는 환경음 |
 
-- 장면의 `place: "outside"`부터는 매장 밖이다(Q7-A, Q7-B, Q8-OUT, END-EXIT). **실외 배경은 아직 없다.**
-- CCTV 모달은 기능 확인용으로 붙어 있다(`src/view/CctvMonitor.tsx`): 4분할 모니터(CAM1 CAM2 / CAM5 CAM4)에서 장면의 카메라 칸을 강조하고 영상 상태를 표시한다. 칸 안 그림은 CCTV 영상이 생기기 전까지 파노라마를 잘라 쓴다.
-- 컷씬은 붙어 있다(`src/view/Cutscene.tsx`). 그림은 `src/assets/cuts/`에 id 이름으로 넣으면 코드 수정 없이 붙는다.
-  - `q1-pickup.gif` 한 장(.webp .png .jpg .avif도 됨, 움직이는 그림 가능) → 그대로 보여 준다
-  - `q1-pickup.1.webp` + `q1-pickup.2.webp` 두 장 → 1번을 1.4초 보여 준 뒤 0.6초 동안 2번으로 겹쳐 넘어간다(`SWAP_MS`·`FADE_MS`)
+장면 첫 대사 앞에 소리만 먼저 들려줄 때는 장면의 `intro`(`{ cues, wait }`)를 쓴다.
+
+- 장면의 `place: "outside"`부터는 매장 밖이다(Q7-A, Q7-B, Q8-OUT, END-EXIT-IN). 배경은 `outside.webp` 한 장이다(위 매장 화면 절 참고).
+- CCTV 모달은 기능 확인용으로 붙어 있다(`src/view/CctvMonitor.tsx`): 4분할 모니터(CAM1 CAM2 / CAM5 CAM4)에서 장면의 카메라 칸을 강조하고 영상 상태(실시간·되돌려 보기·되감기·저장)를 표시한다. 매장 밖에서는 휴대폰으로 받아 보는 화면이라 모니터 틀 없이 그 카메라 한 칸만 띄운다.
+  - 장면 그림은 `src/assets/cctv/`에 장면 id 이름(`q8-live.webp`, .png .jpg .avif도 됨)으로 넣으면 코드 수정 없이 지금 장면이 비추는 칸에 깔린다. **이 폴더는 아직 없다**(그림 0장).
+  - 그림이 없는 장면과 나머지 칸은 매장 파노라마를 잘라 흑백으로 쓴다. 시각·REC·CAM 이름은 그 위에 글자로 그린다.
+  - 카메라별 기준 구도 가이드는 `3d/cuts.py`의 `cctv-cam1` `cctv-cam2` `cctv-cam4` `cctv-cam5f` `cctv-cam5r`로 렌더한다.
+- 컷씬은 붙어 있다(`src/view/Cutscene.tsx`). 그림은 `src/assets/cuts/`에 id 이름으로 넣으면 코드 수정 없이 붙는다. 지금 `media.ts`의 `CUTS` 11개 모두 그림이 있다(한 장: `q1d-send` `q2a-under` `q4-floor`, 나머지는 두 장). 대본에서 쓰는 것은 `q1d-send` `q2a-under` `q4-floor` `q4-phone` `q5d-door` `exit-phone`이고, `q1a-box` `q4a-lock` `go-out` `exit-door` `exit-reflection`은 대본에서 뺐지만 그림은 남아 있다.
+  - `q1d-send.webp` 한 장(.gif .png .jpg .avif도 됨, 움직이는 그림 가능) → 그대로 보여 준다
+  - `q4-phone.1.webp` + `q4-phone.2.webp` 두 장 → 1번을 1.4초 보여 준 뒤 0.6초 동안 2번으로 겹쳐 넘어간다(`SWAP_MS`·`FADE_MS`). `CUTS`의 `swapSfx`가 있으면 넘어갈 때 그 효과음을 낸다
+  - 바로 앞 줄에도 컷씬이 떠 있었으면 매장 화면을 거치지 않고 페이드인 없이 바로 바꾼다
   - 파일이 없으면 빈 화면 두 장으로 같은 넘김을 흉내 낸다. 개발 서버에서는 id·설명이 글자로 뜬다
   - 그림은 화면을 꽉 채우도록 잘린다(모바일 세로 / PC 16:9). 중요한 동작은 가운데 세로 띠 안에 둔다
-- 나머지 큐는 자리만 잡혀 있다. 개발 서버에서만 화면 왼쪽 위에 현재 큐가 글자로 뜬다. 컷씬·휴대폰 화면과 CCTV 모달의 최종 디자인은 Figma에서 확정한 뒤 만들고, 그림·소리 파일이 생기면 `media.ts`의 `file`을 채운다.
+  - 가이드 렌더는 `3d/cuts.py` (`3d/README.md` 참고)
+- 소리: 배경음은 `public/soundTrack/`의 `idle.wav`와 `rain.wav`를 결과 전까지 장소와 상관없이 계속 반복한다(`src/bgm.ts`). 효과음은 `media.ts` `SFX`의 `file` 칸에 `public/soundTrack/` 파일 이름이 채워진 것만 나고, 비어 있으면 조용히 넘어간다. 결과를 보내는 순간 모든 소리를 정리한다.
+- `fx`·`photo`·`amb` 큐는 아직 자리만 잡혀 있다(화면·소리에 안 나옴). `AMB`와 장소별 기본 환경음 `PLACE_AMB`도 목록만 있고 재생하지 않는다. 개발 서버에서만 화면 왼쪽 위에 현재 큐가 글자로 뜬다. 컷씬·휴대폰 화면과 CCTV 모달의 최종 디자인은 Figma에서 확정한 뒤 만든다.
 - 제작용 목록은 `pnpm cues`로 만드는 `docs/CUES.md`를 본다. 그림 프롬프트와 효과음 느낌은 노션의 「에셋·연출 제작 목록 — v4.1」에 있다.
 
 유형 판정(`src/game/engine.ts`의 `decideType`): 1위 성향이 2위보다 4점 이상 높으면 단독형, 아니면 1위→2위 조합형. 동점이면 주요 성향으로 고른 횟수, 그래도 같으면 최근 선택 순.
@@ -105,16 +119,27 @@ src/
   App.tsx               화면 흐름: 연결 → 타이틀 → 장면 → 결과
   game/engine.ts        상태·조건·점수·유형 판정 (순수 함수)
   game/script.ts        스토리 데이터 + 연출 큐 위치
-  game/media.ts         연출 목록 (컷씬, CCTV 칸·장면, 휴대폰 화면, 화면 연출, 효과음, 환경음)
+  game/media.ts         연출 목록 (컷씬, CCTV 칸·장면, 휴대폰 화면, 화면 연출, 매장 배경, 효과음, 환경음, 말하는 사람)
   view/PanoramaView.tsx 원근 보정 매장 화면
   view/CctvMonitor.tsx  CCTV 모달 (4분할 모니터)
   view/Cutscene.tsx     컷씬 (한 장 / 두 장 넘김 / 빈 화면)
   view/projection.ts    투영 수식, 파노라마 규격, 시선 칸
+  audio.ts              Web Audio 공용 도구 (AudioContext 하나, 파일 불러오기, 페이드·크로스페이드 반복, 모노 출력 자동 전환, stopAllAudio)
+  bgm.ts                배경음 (idle.wav + rain.wav 무한 반복)
+  sfx.ts                효과음 재생 (media.ts SFX 중 file이 있는 것만)
+  spatial.ts            좌우 위치: 출입문 쪽·화장실 쪽에 고정된 소리가 시선 방향을 따라 움직임, 걸어가는 소리
+  door.ts               출입문 큐: 문 소리 + 문 너머 바깥 빗소리 크로스페이드
+  assets/store/         매장 파노라마 pano.webp, 바꿔 끼우는 배경 pano_<id>.webp, 매장 밖 outside.webp
+  assets/cuts/          컷씬 그림 (id 이름)
   styles.css            팔레트(MOOD.md), 세로·가로 레이아웃
+public/soundTrack/      배경음·효과음·출입문 소리 파일
 scripts/coverage.ts     선택 조합 전수 검사
 scripts/cues.ts         큐 시트(docs/CUES.md) 생성
+3d/                     매장 3D 블록아웃, 파노라마·컷씬·CCTV 가이드 렌더 (3d/README.md)
 ```
 
 훅은 `preact/hooks`에서 가져온다. Preact 코어에는 `StrictMode`가 없고, 마운트 때 `autoFocus`를 대신 처리해 주지 않으므로 필요하면 ref로 직접 `focus()`한다.
+
+조작: 대사는 대사창 클릭·터치나 Enter·Space로 한 줄씩 넘긴다. Enter를 누르고 있어도 한 줄만 넘어간다. 선택지는 클릭하거나 숫자키 1~4(숫자패드 포함)로 고른다.
 
 화면 디자인(대사창, 선택지, 타이틀)은 기능 확인용이다. 실제 UI는 Figma에서 확정한 뒤 바꾼다.
