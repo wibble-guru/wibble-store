@@ -440,9 +440,14 @@
   position: relative;
   overflow: hidden;
   container-type: inline-size;
-  font: 600 clamp(8px, 6cqw, 15px) / 1 ui-monospace, "SF Mono", Menlo, monospace;
+  font: 600 15px / 1 ui-monospace, "SF Mono", Menlo, monospace;
   color: #e9f3ee;
   text-shadow: 0 0 3px #000, 0 1px 1px #000;
+}
+
+/* cqw는 자기 자신이 아닌 조상 컨테이너 기준이라, 칸(.cam) 너비를 따르게 글자 쪽에서 정한다 */
+.cam > span {
+  font-size: clamp(8px, 6cqw, 15px);
 }
 
 .feed {
