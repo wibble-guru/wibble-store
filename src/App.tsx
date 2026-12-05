@@ -71,6 +71,8 @@ export function App() {
   const [onMemo, setOnMemo] = useState<(() => void) | null>(null);
   // 자동문이 열려 있는지 (door 큐). 열려 있으면 매장 화면에 문이 열린 그림을 겹친다. 진행이 끝나면 닫힌다
   const [doorOpen, setDoorOpen] = useState(false);
+  // 손님이 드나드는 줄 동안만 잠깐 열린 문 (doorView 큐)
+  const [doorPeek, setDoorPeek] = useState(false);
   // 배경음은 결과 전까지만. 다시 하기로 타이틀에 돌아오면 다시 켠다
   const over = phase.kind === "result";
   useEffect(() => (over ? undefined : startBgm()), [over]);
@@ -103,7 +105,7 @@ export function App() {
 
   return (
     <main className="game">
-      <PanoramaView backdrop={backdrop} fx={fx} lookDeg={look} onYaw={setListenerYaw} onMonitor={onMonitor ?? undefined} onMemo={onMemo ?? undefined} doorOpen={doorOpen} />
+      <PanoramaView backdrop={backdrop} fx={fx} lookDeg={look} onYaw={setListenerYaw} onMonitor={onMonitor ?? undefined} onMemo={onMemo ?? undefined} doorOpen={doorOpen || doorPeek} />
 
       {status === "connecting" && (
         <div className="overlay">
@@ -125,7 +127,7 @@ export function App() {
       )}
 
       {phase.kind === "play" && (
-        <Play onLook={setLook} onBackdrop={setBackdrop} onFx={setFx} onMonitor={(fn) => setOnMonitor(() => fn)} onMemo={(fn) => setOnMemo(() => fn)} onDoor={setDoorOpen} onFinish={finish} />
+        <Play onLook={setLook} onBackdrop={setBackdrop} onFx={setFx} onMonitor={(fn) => setOnMonitor(() => fn)} onMemo={(fn) => setOnMemo(() => fn)} onDoor={setDoorOpen} onDoorPeek={setDoorPeek} onFinish={finish} />
       )}
 
       {phase.kind === "result" && (
@@ -191,6 +193,7 @@ function Play({
   onMonitor,
   onMemo,
   onDoor,
+  onDoorPeek,
   onFinish,
 }: {
   onLook: (deg: number) => void;
@@ -202,6 +205,8 @@ function Play({
   onMemo: (fn: (() => void) | null) => void;
   /** door 큐로 자동문이 열리고(true) 닫힐 때(false). 매장 화면의 문 그림을 바꾼다 */
   onDoor: (open: boolean) => void;
+  /** doorView 큐로 자동문이 잠깐 열려 보이는 줄인지 */
+  onDoorPeek: (open: boolean) => void;
   onFinish: (s: GameState) => void;
 }) {
   const [game, setGame] = useState(() => newGame(START));
@@ -235,6 +240,14 @@ function Play({
   const cut = useMemo(() => cutAt(beats, lineIdx), [beats, lineIdx]);
   // 바로 앞 줄에도 컷씬이 떠 있었으면 매장 화면을 거치지 않고 바로 바꾼다 (페이드인 없음)
   const cutChained = useMemo(() => !!cut && cut.at > 0 && cutAt(beats, cut.at - 1) !== null, [beats, cut]);
+  // 자동문 잠깐 열림 (doorView 큐): 그 줄부터 hold줄 동안. 장면 앞 소리(intro) 중에도 첫 줄 큐를 따른다
+  const doorPeek = useMemo(() => {
+    for (let i = Math.min(lineIdx, beats.length - 1); i >= 0; i--)
+      for (const c of beats[i].cues) if ("doorView" in c) return lineIdx < i + (c.hold ?? 1);
+    return false;
+  }, [beats, lineIdx]);
+  useEffect(() => onDoorPeek(doorPeek), [doorPeek]);
+  useEffect(() => () => onDoorPeek(false), []);
   // 휴대폰 화면: cut과 같은 hold 규칙. photo: null 이면 닫고, 장면이 바뀌면 닫힌다
   const photo = useMemo(() => photoAt(beats, lineIdx), [beats, lineIdx]);
   // CCTV 모달이 열려 있는지 (규칙은 media.ts Cue의 cctv 설명).
@@ -630,6 +643,7 @@ function CueDebug({
       items.push(`효과음 ${c.sfx}${c.walk ? ` (${c.walk[0]} → ${c.walk[1]} 걸음)` : ""}${c.wait ? " (끝날 때까지 대기)" : ""}`);
     else if ("amb" in c) items.push(`환경음 큐 ${c.amb}`);
     else if ("door" in c) items.push(`출입문 ${c.door} (문 소리 + 바깥 빗소리)`);
+    else if ("doorView" in c) items.push(`자동문 열린 그림 ${c.hold ?? 1}줄`);
     else if ("clock" in c) items.push(`시각 ${c.clock}`);
     else if ("pano" in c)
       items.push(`매장 배경 ${c.pano ? `${c.pano} — ${BACKDROPS[c.pano].desc}` : "기본"}${c.afterSfx ? " (효과음 끝나고 0.1초 뒤)" : ""}`);

@@ -345,6 +345,8 @@ export type Speaker = keyof typeof SPEAKERS;
  *   문 소리는 열 때만 낸다. 닫힐 때 문 소리가 필요하면 { sfx: "door-close" }를 따로 둔다.
  *   매장 화면의 자동문 그림도 같이 바뀐다: open이면 문이 열린 그림(src/assets/store/props/door-open.png)을 겹치고
  *   close면 걷는다(짧은 디졸브). 열린 채로 장면이 바뀌어도 그대로, 진행이 끝나면 닫힌 그림으로 돌아온다
+ * - doorView: "open": 소리 없이 매장 화면의 자동문만 hold줄(기본 1) 동안 열린 그림으로 보여 준다. 손님이 드나드는 줄
+ *   (차임·문 소리가 나는 줄)에 둔다. 장면이 바뀌면 닫힌다. door 큐로 열려 있는 동안은 계속 열려 있다
  * - sfx에 wait: true를 주면 그 효과음이 끝날 때까지 대사를 숨기고 진행을 멈춘다 (장면 앞 문 열림처럼).
  *   소리가 끝나면 대사가 나온다
  * - sfx에 walk: [출발, 도착]을 주면 걸음(SFX의 steps)마다 소리 위치를 출발 → 도착으로 옮기고
@@ -368,5 +370,6 @@ export type Cue =
   | { memo: boolean }
   | { who: Speaker }
   | { door: "open" | "close" }
+  | { doorView: "open"; hold?: number }
   | { clock: string }
   | { pano: BackdropId | null; afterSfx?: boolean };

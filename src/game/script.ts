@@ -24,7 +24,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
       time: "02:00",
       look: "counter",
       lines: [
-        { sfx: "door-chime" }, "자동문이 열리며 짧은 도착 차임이 울린다. 띵동.",
+        { sfx: "door-chime" }, { doorView: "open" }, "자동문이 열리며 짧은 도착 차임이 울린다. 띵동.",
         "카운터 안쪽에서 점장이 근무 일지를 덮는다.",
         "당신은 외투를 벗어 사물함에 걸고 조끼를 입는다.",
         { who: "manager" }, "\"오늘은 새벽 두 시부터 여섯 시까지예요. 물류는 아까 정리했으니까 부족한 것만 채워 놓으면 돼요.\"",
@@ -32,7 +32,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
         "점장은 계산대 옆의 CCTV 모니터를 가리킨다.",
         { who: "manager" }, "\"저건 매장 CCTV예요. 손님 없을 때 가끔 봐 주시고요.\"",
         { who: "manager" }, "\"요즘 자동문 센서가 좀 예민해서 혼자 열리기도 하는데, 그런 건 그냥 일지에 남겨 주세요.\"",
-        { sfx: "door-open" }, "점장이 나가고, 자동문이 닫힌다.",
+        { sfx: "door-open" }, { doorView: "open" }, "점장이 나가고, 자동문이 닫힌다.",
         "계산대에는 근무 일지와 함께 A4 용지 한 장이 놓여 있다.",
         // 수칙 용지를 펼친다 (내용은 src/game/rules.ts, 펼칠 때 종이 소리). 끼워 둘 때 접는다. 그 뒤로는 계산대의 근무 일지를 눌러 다시 본다
         { memo: true },
@@ -150,7 +150,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
       look: "counter",
       intro: { cues: [{ sfx: "door-open" }], wait: 2.5 },
       lines: [
-        "자동문이 열리고 후드 차림의 손님이 들어온다.",
+        { doorView: "open" }, "자동문이 열리고 후드 차림의 손님이 들어온다.",
         "삼각김밥과 음료를 계산대 위에 올린다.",
         "바코드를 찍으려는데 손님이 발밑을 바라보며 몸을 조금 뒤로 뺀다.",
         { who: "guest" }, "\"여기 다른 직원분도 계세요?\"",
@@ -186,7 +186,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
         "손님은 여전히 카운터 아래를 힐끗거린다.",
         { sfx: "scan" }, "당신은 물기 있는 곳에 접근하지 않도록 정리하고, 계산을 마친다.",
         { who: "guest" }, "\"네. 수고하세요.\"",
-        { sfx: "door-chime" }, "자동문이 닫힐 때까지 손님은 뒤를 돌아보지 않는다.",
+        { sfx: "door-chime" }, { doorView: "open" }, "자동문이 닫힐 때까지 손님은 뒤를 돌아보지 않는다.",
       ],
       set: { counter: "DIRECT" },
       next: "Q3",
@@ -222,7 +222,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
         { cctv: null }, { who: "player" }, "\"카메라에 밑쪽이 안 찍히네요. 죄송해요.\"",
         "손님은 삼각김밥을 다시 계산대 위에 내려놓는다.",
         { who: "guest" }, "\"죄송한데 그냥 안 살게요.\"",
-        { sfx: "door-chime" }, "손님은 몇 번이고 뒤를 돌아보며 매장을 나간다.",
+        { sfx: "door-chime" }, { doorView: "open" }, "손님은 몇 번이고 뒤를 돌아보며 매장을 나간다.",
         "당신은 남겨진 상품을 정리하고 해당 시각을 일지에 적는다.",
       ],
       set: { counter: "CAMERA" },
@@ -344,11 +344,11 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
       title: "잠깐의 정적",
       look: "counter",
       lines: [
-        { sfx: "door-chime" }, "손님 한 명이 들어와 생수를 사 간다.",
+        { sfx: "door-chime" }, { doorView: "open" }, "손님 한 명이 들어와 생수를 사 간다.",
         "카운터에 올린 물건은 다른 진열대에서 가져온 것이다.",
         { sfx: "scan" }, { who: "guest" }, "\"봉투는 괜찮아요.\"",
         { who: "player" }, "\"네. 감사합니다.\"",
-        { sfx: "door-chime" }, "자동문이 닫힌다.",
+        { sfx: "door-chime" }, { doorView: "open" }, "자동문이 닫힌다.",
         "평소와 다를 것 없는 계산이었다.",
         { amb: "fridge-only" }, "매장에 다시 냉장고 소리만 남는다.",
         "아까 일들이 전부 우연이었으면 좋겠다는 생각이 든다.",
@@ -1502,7 +1502,8 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
     n({
       id: "FINAL",
       title: "근무 종료",
-      lines: ["자동문이 열렸다고 해서 손님이 나간 것은 아닙니다."],
+      // 마지막 줄 뒤 화장실에서 들었던 것과 같은 간격의 노크
+      lines: ["자동문이 열렸다고 해서 손님이 나간 것은 아닙니다.", { sfx: "knock" }, "똑. 똑. 똑."],
       next: "RESULT",
     }),
   ].map((node) => [node.id, node]),
