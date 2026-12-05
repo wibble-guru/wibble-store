@@ -25,6 +25,8 @@ import {
   type AmbId,
   type BackdropId,
   type Cue,
+  DOOR_CLOSE_LEAD,
+  DOOR_SFX,
   type CutId,
   type FxId,
   type PhotoId,
@@ -36,6 +38,7 @@ import { NODES, START, TYPES } from "./game/script";
 import { CctvMonitor, preloadShots } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
 import { PhoneScreen, preloadPhotos } from "./view/PhoneScreen";
+import { MemoSheet } from "./view/MemoSheet";
 import outsideArt from "./assets/store/outside.webp";
 import { PanoramaView, fxArt, preloadBackdrops, preloadFx } from "./view/PanoramaView";
 import { stopAllAudio } from "./audio";
@@ -43,7 +46,7 @@ import { setAmbience, stopAmbience } from "./amb";
 import { setListenerYaw, setSpatialCentered } from "./spatial";
 import { startBgm } from "./bgm";
 import { closeDoor, openDoor, preloadDoor, resetDoor } from "./door";
-import { playSfx, preloadSfx } from "./sfx";
+import { hasSfxFile, playSfxTimed, preloadSfx } from "./sfx";
 import { game } from "./wibble";
 
 type Phase =
@@ -64,6 +67,33 @@ export function App() {
   const [backdrop, setBackdrop] = useState<BackdropId | null>(null);
   // 매장 화면 위에 떠 있는 연출 (fx 큐)
   const [fx, setFx] = useState<readonly FxId[]>([]);
+  // 매장 화면의 CCTV 모니터를 눌렀을 때 (Play가 모달을 켤 수 있을 때만 넣어 준다)
+  const [onMonitor, setOnMonitor] = useState<(() => void) | null>(null);
+  // 매장 화면의 근무 일지(수칙 용지)를 눌렀을 때 (Play가 수칙을 펼칠 수 있을 때만)
+  const [onMemo, setOnMemo] = useState<(() => void) | null>(null);
+  // 자동문이 열려 있는지 (door 큐). 열려 있으면 매장 화면에 문이 열린 그림을 겹친다. 진행이 끝나면 닫힌다
+  const [doorOpen, setDoorOpen] = useState(false);
+  // door: "close"는 그 줄의 문 소리가 끝날 때 닫는다. 그 사이 다른 door 큐가 오면 앞의 닫기는 버린다
+  const doorGen = useRef(0);
+  const setDoor = (open: boolean, until?: Promise<unknown>) => {
+    const gen = ++doorGen.current;
+    if (open || !until) setDoorOpen(open);
+    else void until.then(() => gen === doorGen.current && setDoorOpen(false));
+  };
+  // 손님이 드나드는 동안 잠깐 열린 문 (doorView 큐): 열어 둔 수. 각각 받은 Promise가 풀리면(문 소리 끝) 하나씩 닫는다.
+  // null을 받으면(진행이 끝남) 모두 닫고 남은 Promise는 버린다
+  const [doorPeek, setDoorPeek] = useState(0);
+  const peekGen = useRef(0);
+  const peekDoor = (until: Promise<unknown> | null) => {
+    if (!until) {
+      peekGen.current++;
+      setDoorPeek(0);
+      return;
+    }
+    const gen = peekGen.current;
+    setDoorPeek((n) => n + 1);
+    void until.then(() => gen === peekGen.current && setDoorPeek((n) => Math.max(0, n - 1)));
+  };
   // 배경음은 결과 전까지만. 다시 하기로 타이틀에 돌아오면 다시 켠다
   const over = phase.kind === "result";
   useEffect(() => (over ? undefined : startBgm()), [over]);
@@ -96,7 +126,7 @@ export function App() {
 
   return (
     <main className="game">
-      <PanoramaView backdrop={backdrop} fx={fx} lookDeg={look} onYaw={setListenerYaw} />
+      <PanoramaView backdrop={backdrop} fx={fx} lookDeg={look} onYaw={setListenerYaw} onMonitor={onMonitor ?? undefined} onMemo={onMemo ?? undefined} doorOpen={doorOpen || doorPeek > 0} />
 
       {status === "connecting" && (
         <div className="overlay">
@@ -117,7 +147,9 @@ export function App() {
         </div>
       )}
 
-      {phase.kind === "play" && <Play onLook={setLook} onBackdrop={setBackdrop} onFx={setFx} onFinish={finish} />}
+      {phase.kind === "play" && (
+        <Play onLook={setLook} onBackdrop={setBackdrop} onFx={setFx} onMonitor={(fn) => setOnMonitor(() => fn)} onMemo={(fn) => setOnMemo(() => fn)} onDoor={setDoor} onDoorPeek={peekDoor} onFinish={finish} />
+      )}
 
       {phase.kind === "result" && (
         <div className="overlay result-overlay">
@@ -154,17 +186,49 @@ export function App() {
 
 /** pano 큐의 afterSfx: 효과음이 끝나고 배경을 바꾸기까지 */
 const BACKDROP_AFTER_SFX_MS = 100;
+/** CCTV 모달 닫힘 페이드아웃 (styles.css .cctv.closing 과 맞춘다) */
+const CCTV_CLOSE_MS = 220;
+/** 수칙 용지 닫힘 페이드아웃 (styles.css .memo.closing 과 맞춘다) */
+const MEMO_CLOSE_MS = 220;
+
+/**
+ * 닫힐 때 애니메이션을 위해 ms 동안 더 그린다. mounted = 그릴지, closing = 닫히는 중.
+ * 닫히는 중에 다시 열리면 그대로 열린 상태로 돌아간다. 동작 줄이기 설정이면 바로 사라진다
+ */
+function usePresence(open: boolean, ms: number) {
+  const [shown, setShown] = useState(open);
+  useEffect(() => {
+    if (open) return setShown(true);
+    const wait = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
+    const t = window.setTimeout(() => setShown(false), wait);
+    return () => window.clearTimeout(t);
+  }, [open, ms]);
+  return { mounted: open || shown, closing: !open && shown };
+}
 
 /** 장면 진행: 대사를 한 줄씩 넘기고, 끝나면 선택지 또는 다음 장면 */
 function Play({
   onLook,
   onBackdrop,
   onFx,
+  onMonitor,
+  onMemo,
+  onDoor,
+  onDoorPeek,
   onFinish,
 }: {
   onLook: (deg: number) => void;
   onBackdrop: (id: BackdropId | null) => void;
   onFx: (ids: readonly FxId[]) => void;
+  /** 매장 화면의 CCTV 모니터를 눌렀을 때 할 일. null = 지금은 못 누름 */
+  onMonitor: (fn: (() => void) | null) => void;
+  /** 매장 화면의 근무 일지(수칙 용지)를 눌렀을 때 할 일. null = 지금은 못 누름 */
+  onMemo: (fn: (() => void) | null) => void;
+  /** door 큐로 자동문이 열리고(true) 닫힐 때(false). 매장 화면의 문 그림을 바꾼다 */
+  /** 자동문 그림을 연다/닫는다. until이 있으면 그것이 풀릴 때(문 소리 끝) 닫는다 */
+  onDoor: (open: boolean, until?: Promise<unknown>) => void;
+  /** doorView 큐: until이 풀릴 때까지 자동문을 열린 그림으로. null이면 모두 닫는다 */
+  onDoorPeek: (until: Promise<unknown> | null) => void;
   onFinish: (s: GameState) => void;
 }) {
   const [game, setGame] = useState(() => newGame(START));
@@ -182,11 +246,14 @@ function Play({
   const beats = useMemo(() => resolveLines(node.lines, game.vars), [node, game.vars]);
   const lines = beats.map((b) => b.text);
   const done = lineIdx >= lines.length - 1;
-  // CCTV 모달: 이 장면에서 지금 줄까지 마지막으로 연 화면. 장면이 바뀌면 닫힌다
-  const cctv = useMemo(() => {
+  // CCTV 큐: 이 장면에서 지금 줄까지 마지막 cctv 큐의 화면과 그 줄 (null 큐 포함, 없으면 at = -1). 장면이 바뀌면 처음부터
+  const cctvCue = useMemo(() => {
     let shot: ShotId | null = null;
-    for (const b of beats.slice(0, lineIdx + 1)) for (const c of b.cues) if ("cctv" in c) shot = c.cctv;
-    return shot;
+    let at = -1;
+    beats.slice(0, lineIdx + 1).forEach((b, i) => {
+      for (const c of b.cues) if ("cctv" in c) [shot, at] = [c.cctv, i];
+    });
+    return { shot: shot as ShotId | null, at };
   }, [beats, lineIdx]);
   // 환경음 (src/amb.ts): 장소 기본 + 이 장면에서 지금 줄까지 나온 amb 큐. 장면이 바뀌면 풀리고, 진행이 끝나면 끈다
   const ambs = beats.slice(0, lineIdx + 1).flatMap((b) => b.cues.flatMap((c) => ("amb" in c ? [c.amb] : [])));
@@ -195,8 +262,64 @@ function Play({
   const cut = useMemo(() => cutAt(beats, lineIdx), [beats, lineIdx]);
   // 바로 앞 줄에도 컷씬이 떠 있었으면 매장 화면을 거치지 않고 바로 바꾼다 (페이드인 없음)
   const cutChained = useMemo(() => !!cut && cut.at > 0 && cutAt(beats, cut.at - 1) !== null, [beats, cut]);
+  // 자동문 잠깐 열림 (doorView 큐)은 소리 큐와 함께 아래 playCues에서. 진행이 끝나면 닫는다
+  useEffect(() => () => onDoorPeek(null), []);
   // 휴대폰 화면: cut과 같은 hold 규칙. photo: null 이면 닫고, 장면이 바뀌면 닫힌다
   const photo = useMemo(() => photoAt(beats, lineIdx), [beats, lineIdx]);
+  // CCTV 모달이 열려 있는지 (규칙은 media.ts Cue의 cctv 설명).
+  // cctvKey = 지금 CCTV 큐 상태 (장면 + 마지막 cctv 큐 줄). 새 큐·null 큐·장면 전환마다 바뀐다.
+  // - 큐에 화면이 있으면 연다. 플레이어가 끄면(cctvClosed = 그때의 cctvKey) 다음 cctv 큐까지 닫아 둔다
+  // - 플레이어가 모니터를 눌러 켜면(cctvManual = 그때의 cctvKey) 지금 화면을, 화면이 없으면 대기 화면을 보여 준다.
+  //   다음 cctv 큐·null 큐·장면 전환이 오면 이 켬은 풀리고 큐를 따른다
+  const cctvKey = `${node.id}:${cctvCue.at}`;
+  const [cctvClosed, setCctvClosed] = useState<string | null>(null);
+  const [cctvManual, setCctvManual] = useState<string | null>(null);
+  const cctvOpen = cctvManual === cctvKey || (!!cctvCue.shot && cctvClosed !== cctvKey);
+  const closeCctv = () => {
+    setCctvClosed(cctvKey);
+    setCctvManual(null);
+  };
+  // 닫힐 때 페이드아웃 동안 마지막 화면을 그대로 그린다
+  const cctvShown = usePresence(cctvOpen, CCTV_CLOSE_MS);
+  const lastShot = useRef<ShotId | null>(null);
+  if (cctvOpen) lastShot.current = cctvCue.shot;
+  // 수칙 용지: CCTV와 같은 규칙 (media.ts Cue의 memo 설명). memo 큐가 true면 펼치고 false면 접는다.
+  // 플레이어가 닫으면 다음 memo 큐까지 닫혀 있고, 근무 일지를 눌러 펼친 것은 다음 memo 큐·장면 전환에서 풀린다
+  const memoCue = useMemo(() => {
+    let open = false;
+    let at = -1;
+    beats.slice(0, lineIdx + 1).forEach((b, i) => {
+      for (const c of b.cues) if ("memo" in c) [open, at] = [c.memo, i];
+    });
+    return { open, at };
+  }, [beats, lineIdx]);
+  const memoKey = `${node.id}:${memoCue.at}`;
+  const [memoClosed, setMemoClosed] = useState<string | null>(null);
+  const [memoManual, setMemoManual] = useState<string | null>(null);
+  const memoOpen = memoManual === memoKey || (memoCue.open && memoClosed !== memoKey);
+  const closeMemo = () => {
+    setMemoClosed(memoKey);
+    setMemoManual(null);
+  };
+  const memoShown = usePresence(memoOpen, MEMO_CLOSE_MS);
+  // 매장 화면의 모니터·근무 일지: 매장 안, CCTV·수칙·휴대폰 화면이 닫혀 있고 컷씬이 덮지 않을 때만 누를 수 있다
+  // (매장 밖은 모니터도 계산대도 없다)
+  const canTouch = place === "inside" && !cctvShown.mounted && !memoShown.mounted && !photo && !cut;
+  const openCctvRef = useRef(() => {});
+  openCctvRef.current = () => setCctvManual(cctvKey);
+  const openMemoRef = useRef(() => {});
+  openMemoRef.current = () => setMemoManual(memoKey);
+  useEffect(() => {
+    onMonitor(canTouch ? () => openCctvRef.current() : null);
+    onMemo(canTouch ? () => openMemoRef.current() : null);
+  }, [canTouch]);
+  useEffect(
+    () => () => {
+      onMonitor(null);
+      onMemo(null);
+    },
+    [],
+  );
   // 매장 배경: 이 장면에서 지금 줄까지 마지막 pano 큐. 장면이 바뀌거나 진행이 끝나면 기본 배경으로.
   // afterSfx 큐는 지금 줄의 효과음이 끝난 뒤(soundDone)부터 친다. 줄을 넘기면 바로 친다
   const [soundDone, setSoundDone] = useState<string | null>(null);
@@ -223,14 +346,50 @@ function Play({
   // 출입문 소리를 미리 받고, 진행이 끝나면(결과·다시 하기) 남은 바깥 빗소리를 끈다
   useEffect(() => {
     preloadDoor();
-    return resetDoor;
+    return () => {
+      resetDoor();
+      onDoor(false);
+    };
   }, []);
-  // 장면 앞 소리(intro): 소리를 틀고 wait초 동안 대사창을 비워 둔 뒤 첫 대사를 보여 준다
+  /**
+   * 한 줄(또는 장면 앞 소리)의 소리 큐를 틀고 자동문 그림을 맞춘다. 문 그림은 문 소리 트랙(DOOR_SFX, 파일 있는 것)이
+   * 끝나기 DOOR_CLOSE_LEAD초 전에 닫는다:
+   * - 열림→닫힘이 한 트랙(door-open 등)이면 그 트랙 끝, 열림·빗소리·닫힘이 따로면(door 큐 + door-close) 닫힘 트랙 끝
+   * - door: "close"인데 그 줄에 문 소리가 없으면 바로 닫는다 (door.ts의 close는 문 소리 없이 빗소리만 잦아든다)
+   * - doorView인데 그 줄에 문 소리가 없으면 다음 줄로 넘어갈 때(lineGone) 닫는다
+   * 돌려주는 것: 틀어진 효과음(sounds), 그중 wait: true인 것(waits), 문 소리(door, 없으면 null)
+   */
+  function playCues(cues: readonly Cue[], lineGone: Promise<void> | null) {
+    const sounds: Promise<void>[] = [];
+    const waits: Promise<void>[] = [];
+    const doorSounds: Promise<void>[] = [];
+    for (const c of cues) {
+      const played = runSound(c, onLook);
+      if (!played || !("sfx" in c)) continue;
+      sounds.push(played.done);
+      if (c.wait) waits.push(played.done);
+      if (DOOR_SFX.includes(c.sfx) && hasSfxFile(c.sfx)) doorSounds.push(played.nearEnd);
+    }
+    const door = doorSounds.length ? Promise.all(doorSounds) : null;
+    for (const c of cues) {
+      if ("door" in c) onDoor(c.door === "open", door ?? undefined);
+      if ("doorView" in c && (door || lineGone)) onDoorPeek(door ?? lineGone);
+    }
+    return { sounds, waits, door };
+  }
+  // 장면 앞 소리(intro): 소리를 틀고 wait초 동안 대사창을 비워 둔 뒤 첫 대사를 보여 준다.
+  // 첫 줄에 doorView가 있으면 앞 소리의 문 소리가 나는 동안 문을 열어 둔다 (첫 줄에서 다시 열지 않는다)
   const [introDone, setIntroDone] = useState<string | null>(null);
   const entering = !!node.intro && introDone !== node.id;
+  const introDoor = useRef<string | null>(null);
   useEffect(() => {
+    introDoor.current = null;
     if (!node.intro) return;
-    node.intro.cues.forEach((c) => runSound(c, onLook));
+    const { door } = playCues(node.intro.cues, null);
+    if (door && beats[0]?.cues.some((c) => "doorView" in c)) {
+      onDoorPeek(door);
+      introDoor.current = node.id;
+    }
     const t = window.setTimeout(() => setIntroDone(node.id), node.intro.wait * 1000);
     return () => window.clearTimeout(t);
   }, [node]);
@@ -243,18 +402,15 @@ function Play({
     if (entering) return;
     let alive = true;
     let timer = 0;
-    const waits: Promise<void>[] = [];
-    const sounds: Promise<void>[] = [];
-    const cues = beats[lineIdx]?.cues ?? [];
-    for (const c of cues) {
-      // 장면 중간에 시각이 바뀌는 줄 (시간 경과 몽타주 등)
-      if ("clock" in c) setClock(c.clock);
-      const played = runSound(c, onLook);
-      if (played && "sfx" in c) {
-        sounds.push(played);
-        if (c.wait) waits.push(played);
-      }
-    }
+    let leave = () => {};
+    const lineGone = new Promise<void>((r) => (leave = r));
+    const all = beats[lineIdx]?.cues ?? [];
+    // 장면 앞 소리가 이미 문을 열어 둔 첫 줄의 doorView는 건너뛴다
+    const cues = lineIdx === 0 && introDoor.current === node.id ? all.filter((c) => !("doorView" in c)) : all;
+    // 장면 중간에 시각이 바뀌는 줄 (시간 경과 몽타주 등)
+    for (const c of cues) if ("clock" in c) setClock(c.clock);
+    // 소리와 자동문 그림 (문 그림은 App이 바꾼다)
+    const { sounds, waits } = playCues(cues, lineGone);
     if (waits.length) {
       setHeard(null);
       void Promise.all(waits).then(() => alive && setHeard(beatKey));
@@ -267,6 +423,7 @@ function Play({
     return () => {
       alive = false;
       window.clearTimeout(timer);
+      leave();
     };
   }, [node.id, lineIdx, entering]);
   const waiting = entering || listening;
@@ -319,7 +476,16 @@ function Play({
 
   // 스페이스·엔터로 대사를 넘기고, 선택지는 1·2·3·4(숫자패드 포함)로 고른다.
   // 선택지에서는 스페이스·엔터를 가로채지 않는다 (탭으로 고른 선택지 버튼을 엔터로 누를 수 있게)
+  // Esc로 수칙 용지·CCTV 모달을 닫는다 (위에 뜬 수칙부터)
   useGameKeys((e) => {
+    if (e.key === "Escape" && memoOpen) {
+      closeMemo();
+      return true;
+    }
+    if (e.key === "Escape" && cctvOpen) {
+      closeCctv();
+      return true;
+    }
     if (asking) {
       const choice = node.question!.choices[Number(e.key) - 1];
       if (choice) choose(choice);
@@ -339,10 +505,24 @@ function Play({
       {/* 매장 밖: 길 건너에서 돌아본 매장 그림 한 장으로 매장 안 파노라마를 덮는다 (시선 돌리기 없음) */}
       {place === "outside" && <img className="outside-bg" src={outsideArt} alt="" draggable={false} />}
       {cut && <Cutscene key={`${node.id}:${cut.at}`} id={cut.id} frame={cut.frame} chained={cutChained} />}
-      {cctv && <div className="cctv-dim" />}
-      {cctv && (
+      {/* CCTV 모달: 다음 cctv 큐로 화면만 바뀔 때는 그대로 두고(다시 마운트하지 않음) 바뀐 칸만 바뀐다 */}
+      {cctvShown.mounted && <div className={`cctv-dim${cctvShown.closing ? " closing" : ""}`} />}
+      {cctvShown.mounted && (
         <div className="cctv-layer" style={{ bottom: `${panelH + 24}px` }}>
-          <CctvMonitor shot={cctv} clock={clock} bare={place === "outside"} />
+          <CctvMonitor
+            shot={cctvOpen ? cctvCue.shot : lastShot.current}
+            clock={clock}
+            bare={place === "outside"}
+            closing={cctvShown.closing}
+            onClose={closeCctv}
+          />
+        </div>
+      )}
+      {/* 수칙 용지: CCTV 모달과 같은 자리 (시각과 대사창 사이), 매장 화면을 어둡게 */}
+      {memoShown.mounted && <div className={`cctv-dim${memoShown.closing ? " closing" : ""}`} />}
+      {memoShown.mounted && (
+        <div className="memo-layer" style={{ bottom: `${panelH + 24}px` }}>
+          <MemoSheet closing={memoShown.closing} onClose={closeMemo} />
         </div>
       )}
       {photo && (
@@ -360,7 +540,11 @@ function Play({
       </header>
 
       {import.meta.env.DEV && (
-        <CueDebug beat={entering ? undefined : beats[lineIdx]} cctv={cctv} cut={cut?.id ?? null} photo={photo?.id ?? null} place={place} fx={fx} ambs={ambs} />
+        <CueDebug
+          beat={entering ? undefined : beats[lineIdx]}
+          cctv={{ shot: cctvCue.shot, open: cctvOpen, manual: cctvManual === cctvKey }}
+          cut={cut?.id ?? null} photo={photo?.id ?? null} memo={memoOpen ? (memoManual === memoKey ? "manual" : "cue") : null}
+          place={place} fx={fx} ambs={ambs} />
       )}
 
       <section ref={panelRef} className={`panel${asking ? " asking" : ""}`}>
@@ -415,6 +599,8 @@ function useGameKeys(onKey: (e: KeyboardEvent) => boolean) {
       if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target;
       if (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      // 매장 화면의 「CCTV 보기」·모달의 닫기 버튼에 포커스가 있으면 스페이스·엔터는 그 버튼을 누른다 (대사를 넘기지 않음)
+      if (isConfirm(e) && t instanceof HTMLElement && t.closest("[data-native-keys]")) return;
       if (e.repeat) {
         if (isConfirm(e)) e.preventDefault();
         return;
@@ -460,28 +646,38 @@ function CueDebug({
   cctv,
   cut,
   photo,
+  memo,
   place,
   fx,
   ambs,
 }: {
   beat?: Beat;
-  cctv: ShotId | null;
+  /** shot = 지금 큐의 화면, open = 모달이 열려 있음, manual = 플레이어가 모니터를 눌러 켬 */
+  cctv: { shot: ShotId | null; open: boolean; manual: boolean };
   cut: CutId | null;
   photo: PhotoId | null;
+  /** 수칙 용지: cue = memo 큐로 펼침, manual = 플레이어가 근무 일지를 눌러 펼침 */
+  memo: "cue" | "manual" | null;
   place: Place;
   fx: readonly FxId[];
   ambs: readonly AmbId[];
 }) {
   const items: string[] = [];
   if (place === "outside") items.push("장소: 매장 밖");
-  if (cctv) items.push(`CCTV ${SHOTS[cctv].cam} ${SHOTS[cctv].mode} · ${cctv} — ${SHOTS[cctv].desc}`);
+  const { shot } = cctv;
+  if (shot)
+    items.push(
+      `CCTV ${SHOTS[shot].cam} ${SHOTS[shot].mode} · ${shot} — ${SHOTS[shot].desc}${cctv.open ? (cctv.manual ? " (플레이어가 다시 켬)" : "") : " (플레이어가 끔)"}`,
+    );
+  else if (cctv.open) items.push("CCTV 대기 화면 (플레이어가 켬, 네 칸 실시간)");
   if (cut) items.push(`컷씬 ${cut} — ${CUTS[cut].desc}`);
   if (photo) items.push(`휴대폰 화면 ${photo} — ${PHOTOS[photo].desc}`);
+  if (memo) items.push(`야간 근무 수칙 용지${memo === "manual" ? " (플레이어가 펼침)" : ""}`);
   // 떠 있는 연출 전부 (fx 큐는 다음 줄·장면에도 남는다). 그림이 없으면 화면에는 안 나온다
   if (fx.length)
     items.push(`연출 ${fx.map((id) => (fxArt(id) ? id : `${id} (그림 없음)`)).join(" · ")}${place === "outside" ? " — 매장 밖이라 안 보임" : ""}`);
   // 지금 깔린 환경음: 장소 기본 + 이 장면의 amb 큐 (+ CCTV 모달이 열려 있으면 cctv-noise). 파일이 없으면 소리는 안 난다
-  const ambOn = [...PLACE_AMB[place], ...ambs, ...(cctv ? (["cctv-noise"] as const) : [])];
+  const ambOn = [...PLACE_AMB[place], ...ambs, ...(cctv.open ? (["cctv-noise"] as const) : [])];
   items.push(`환경음 ${ambOn.map((id) => ((AMB[id] as { file?: string }).file ? id : `${id} (파일 없음)`)).join(" · ")}`);
   for (const c of beat?.cues ?? []) {
     if ("cut" in c || "photo" in c || "fx" in c) continue;
@@ -489,6 +685,7 @@ function CueDebug({
       items.push(`효과음 ${c.sfx}${c.walk ? ` (${c.walk[0]} → ${c.walk[1]} 걸음)` : ""}${c.wait ? " (끝날 때까지 대기)" : ""}`);
     else if ("amb" in c) items.push(`환경음 큐 ${c.amb}`);
     else if ("door" in c) items.push(`출입문 ${c.door} (문 소리 + 바깥 빗소리)`);
+    else if ("doorView" in c) items.push("자동문 열린 그림 (이 줄의 문 소리가 끝날 때까지, 없으면 이 줄 동안)");
     else if ("clock" in c) items.push(`시각 ${c.clock}`);
     else if ("pano" in c)
       items.push(`매장 배경 ${c.pano ? `${c.pano} — ${BACKDROPS[c.pano].desc}` : "기본"}${c.afterSfx ? " (효과음 끝나고 0.1초 뒤)" : ""}`);
@@ -507,10 +704,11 @@ function CueDebug({
  * 소리 큐 실행: 효과음, 출입문(문 소리 + 바깥 빗소리). 다른 큐는 화면 쪽에서 처리한다.
  * 걸어가는 효과음(walk)은 걸음마다 onLook으로 시선을 걷는 사람 쪽으로 돌린다
  */
-function runSound(c: Cue, onLook: (deg: number) => void): Promise<void> | undefined {
+function runSound(c: Cue, onLook: (deg: number) => void): ReturnType<typeof playSfxTimed> | undefined {
   if ("sfx" in c) {
     const walk = c.walk && { from: SPOTS[c.walk[0]], to: SPOTS[c.walk[1]], onStep: onLook };
-    return playSfx(c.sfx, walk);
+    // 문 소리는 끝나기 DOOR_CLOSE_LEAD초 전에 문 그림을 닫으려고 nearEnd를 같이 받는다
+    return playSfxTimed(c.sfx, walk, DOOR_SFX.includes(c.sfx) ? DOOR_CLOSE_LEAD : 0);
   }
   if ("door" in c) (c.door === "open" ? openDoor : closeDoor)();
 }

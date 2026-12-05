@@ -6,7 +6,8 @@
  * 그림·소리 파일이 생기면 해당 항목의 file 칸을 채운다.
  * 어느 장면에서 쓰이는지는 `pnpm cues`가 docs/CUES.md 로 뽑아 준다.
  *
- * 컷씬·CCTV 모달·휴대폰 화면의 최종 디자인은 Figma에서 확정한 뒤 만든다. 지금은 기능 확인용 틀만 있다.
+ * 컷씬·CCTV 모달의 최종 디자인은 Figma에서 확정한 뒤 만든다. 지금은 기능 확인용 틀만 있다.
+ * 휴대폰 화면 틀은 사진마다 고른다: 주인공 휴대폰은 아이폰 6, 주운 휴대폰은 갤럭시 S8 목업(PHOTOS의 device, view/PhoneScreen.tsx).
  */
 import type { Spot } from "./engine";
 
@@ -40,7 +41,9 @@ type Sound = Entry & {
 type Cut = Entry & { swapSfx?: SfxId };
 
 export const CUTS = {
-  "q1d-send": { desc: "계산대 뒤에서 내 휴대폰(실버 아이폰 6)을 들고 진열대 쪽을 찍어 점장에게 보낸다. 화면은 비워 두고 사진·메신저 화면 합성 자리" },
+  "q1d-send": {
+    desc: "계산대 뒤에서 내 휴대폰(실버 아이폰 6)을 들고 진열대 쪽을 찍어 점장에게 보낸다. 1번: 화면에 방금 찍은 통로 사진(q1d-photo 합성). 2번: 그 사진을 확대한 화면 — 통로 끝 냉장고 유리 앞의 흐릿한 얼룩",
+  },
   "q1a-box": { desc: "과자 두 봉지를 계산대 아래 검수함에 넣고 뚜껑을 닫는다" },
   "q2a-under": { desc: "직원 쪽에서 계산대 아래를 살핀다. 전선·박스 사이, 통로 가까운 바닥에 물방울 세 개" },
   "q4-floor": { desc: "계산대 아래 직원 쪽 바닥에 화면이 꺼진 검은 휴대폰이 떨어져 있다. 위로 연두색 계산대 상판" },
@@ -112,18 +115,30 @@ export type ShotId = keyof typeof SHOTS;
  * 메신저·사진 앱 안에 들어가는 그림. 매장 화면 위에 휴대폰 틀로 띄운다 (view/PhoneScreen.tsx).
  * 그림은 file 칸 대신 src/assets/photos/ 에 id 이름(`q4-photo.webp`, .png .jpg .avif .gif도 됨)으로 넣으면 바로 붙는다.
  * 영상(-video)도 지금은 그림 한 장으로 보여 준다. 움직임이 필요하면 움직이는 GIF·WebP로 넣는다.
- * 파일이 없으면 어두운 빈 화면. 휴대폰 틀의 최종 디자인은 Figma에서 확정한 뒤 바꾼다
+ * 파일이 없으면 어두운 빈 화면.
+ *
+ * device: 어느 휴대폰 틀에 띄우는지 (없으면 s8)
+ * - iphone6: 주인공 자기 휴대폰(실버 아이폰 6, 흰 앞면 — 컷씬 q1d-send에서 들고 있는 것). 직접 찍었거나 받아 본 사진·영상
+ * - s8: 주운 휴대폰(갤럭시 S8)과 그 밖의 휴대폰
+ * 틀 그림은 src/assets/phone/(iphone-6.png, galaxy-s8.png), 화면 자리 값은 PhoneScreen.tsx의 FRAMES
  */
+export type PhoneDevice = "iphone6" | "s8";
+type Photo = Entry & { device?: PhoneDevice };
+
 export const PHOTOS = {
-  "q1d-photo": { desc: "(Q1-D) 점장에게 보낸 과자 진열대 사진. 통로 끝 냉장고 유리 앞에 사람 어깨 같은 흐릿한 얼룩" },
-  "q2d-video": { desc: "(Q2-D) 카운터 아래를 찍은 영상. 전선과 박스뿐, 아무도 없다" },
-  "q4-photo": { desc: "(Q4) 주운 휴대폰 속 사진. 계산대 아래 바닥에서 올려다본 각도로 찍힌 지금의 나. 앞쪽 카운터 모서리에 물방울 하나" },
-  "q4b-zoom": { desc: "(Q4-B) 사진 확대. 카운터 모서리에 맺힌 물방울" },
-  "q6c-frame": { desc: "(Q6-C) 영상 통화가 멈춘 한 프레임. 빈 카운터 앞, 화면 가장자리에 젖은 소매 끝" },
-  "out-video": { desc: "(Q8-OUT-A) 유리문 밖에서 찍은 영상. 유리 반사 너머 카운터 앞에 누군가 서 있다" },
-  "x-fridge": { desc: "(EXTRA-05) 냉장고 손자국 사진. 바깥 유리 반사 속에 짙은 옷자락 같은 것" },
-  "truth-01-video": { desc: "(TRUTH-01) 이전 근무자가 찍은 영상. 텅 빈 카운터와 호출벨" },
-} satisfies Record<string, Entry>;
+  "q1d-photo": {
+    device: "iphone6",
+    desc: "(Q1-D) 점장에게 보낸 과자 진열대 사진. 통로 끝 냉장고 유리 앞에 사람 어깨 같은 흐릿한 얼룩. 휴대폰 화면으로 띄우지 않고 컷씬 q1d-send 두 장의 휴대폰 화면에 합성해 쓴다 (원본 보관용)",
+  },
+  "q2d-video": { device: "iphone6", desc: "(Q2-D) 카운터 아래를 찍은 영상. 전선과 박스뿐, 아무도 없다" },
+  "q4-photo": { device: "s8", desc: "(Q4) 주운 휴대폰 속 사진. 계산대 아래 바닥에서 올려다본 각도로 찍힌 지금의 나. 앞쪽 카운터 모서리에 물방울 하나" },
+  "q4b-zoom": { device: "s8", desc: "(Q4-B) 사진 확대. 카운터 모서리에 맺힌 물방울" },
+  "q6c-frame": { device: "iphone6", desc: "(Q6-C) 영상 통화가 멈춘 한 프레임. 빈 카운터 앞, 화면 가장자리에 젖은 소매 끝" },
+  "out-video": { device: "iphone6", desc: "(Q8-OUT-A) 유리문 밖에서 찍은 영상. 유리 반사 너머 카운터 앞에 누군가 서 있다" },
+  "x-fridge": { device: "iphone6", desc: "(EXTRA-05) 냉장고 손자국 사진. 바깥 유리 반사 속에 짙은 옷자락 같은 것" },
+  // 점장이 이전 근무자의 영상을 열어 보여 주는 장면이라 주인공 휴대폰이 아니다. 기본(s8)으로 둔다
+  "truth-01-video": { device: "s8", desc: "(TRUTH-01) 이전 근무자가 찍은 영상. 텅 빈 카운터와 호출벨" },
+} satisfies Record<string, Photo>;
 export type PhotoId = keyof typeof PHOTOS;
 
 // ------------------------------------------------------------------ 매장 화면 위 연출 (배경은 그대로, 위에 얹는 그림·움직임)
@@ -243,13 +258,19 @@ export const SFX = {
     steps: [0.215, 1.135, 1.955, 2.885, 3.705, 4.64],
   },
   "sensor-beep": { source: "library", side: "left", desc: "출입 센서 감지음" },
-  // CCTV 모달: 열기·닫기 소리(cctv-on, cctv-off)는 모달이 알아서 낸다 (view/CctvMonitor.tsx). 화면만 바뀔 때는 안 낸다
+  // CCTV 모달: 열 때 소리(cctv-on)는 모달이 알아서 낸다 (view/CctvMonitor.tsx). 닫을 때와 화면만 바뀔 때는 소리가 없다
   "cctv-on": { source: "library", desc: "CCTV 모니터 켜짐 (모달 열림)" },
   "cctv-rewind": { source: "library", desc: "녹화 영상 되감기" },
   "cctv-save": { source: "library", desc: "화면 저장 비프음" },
-  "cctv-off": { source: "library", desc: "CCTV 화면 꺼짐" },
 } satisfies Record<string, Sound>;
 export type SfxId = keyof typeof SFX;
+/**
+ * 자동문 소리 트랙. 매장 화면의 자동문 그림은 이 소리가 끝나기 DOOR_CLOSE_LEAD초 전에 닫히기 시작한다 (door: "close", doorView 큐).
+ * door-open처럼 열림 → 빗소리 → 닫힘이 한 파일에 든 트랙이면 그 끝, 닫힘만 든 트랙(door-close)이면 닫힘이 끝날 때가 기준이다
+ */
+export const DOOR_SFX: readonly SfxId[] = ["door-chime", "door-open", "door-open-dry", "door-close", "door-close-dry"];
+/** 자동문 그림을 문 소리가 끝나기 몇 초 전에 닫힌 그림으로 바꾸기 시작할지. 끝 = 파일 끝의 무음을 뺀, 소리가 들리는 끝 */
+export const DOOR_CLOSE_LEAD = 0.7;
 
 // ------------------------------------------------------------------ 환경음 (반복)
 
@@ -303,16 +324,40 @@ export type Speaker = keyof typeof SPEAKERS;
  * - cut: 매장 화면을 덮고 컷씬을 띄운다. hold = 이 대사부터 몇 줄 동안 보일지 (기본 1). 장면이 바뀌면 닫힌다.
  *   hold: "scene" 이면 장면 끝까지(그 사이 다른 컷씬이 나오면 그쪽으로 바뀐다).
  *   frame: N 이면 두 장짜리 중 N번 그림만 넘김·효과음 없이 바로 보여 준다 (앞 장면의 컷씬을 이어 갈 때, 화면이 다시 꺼질 때)
- * - cctv: 모달을 열거나 장면을 바꾼다. null 이면 닫는다. 장면(노드)이 바뀌면 자동으로 닫힌다
+ * - cctv: 모달을 열거나 장면을 바꾼다. null 이면 닫는다. 장면(노드)이 바뀌면 자동으로 닫힌다 (다음 장면 첫 줄에 cctv 큐가 있으면 그대로 열려 있다).
+ *   이미 열려 있으면 모달·모니터는 그대로 두고 그 카메라 칸의 그림만 바뀐다(짧게 끊김). 켜짐·꺼짐 소리와 애니메이션은 실제로 열고 닫힐 때만.
+ *   나머지 칸은 각 카메라의 실시간 대기 화면(빈 매장, src/assets/cctv/idle/)이다.
+ *   플레이어도 끄고 켤 수 있다 (App.tsx Play):
+ *   · 모달의 닫기 버튼(또는 Esc)으로 닫는다. 큐의 화면이 아직 걸려 있어도 다음 cctv 큐(같은 id라도 뒤 줄의 큐)가 나올 때까지 닫혀 있다.
+ *     새 cctv 큐가 나오면 플레이어가 꺼 뒀어도 이야기를 위해 다시 저절로 열린다
+ *   · 매장 안에서 계산대 오른쪽 CCTV 모니터를 누르거나(또는 그쪽을 볼 때 뜨는 「CCTV 보기」) 다시 켠다.
+ *     큐의 화면이 걸려 있으면 그 화면을, 없으면 네 칸 모두 대기 화면을 보여 준다.
+ *     이렇게 켠 것은 다음 cctv 큐·null 큐·장면 전환이 오면 풀리고 큐를 따른다 (대기 화면만 켜 둔 것도 장면이 바뀌면 닫힌다)
+ *   · 매장 밖(place: "outside", 휴대폰으로 받아 보는 화면)에는 누를 모니터가 없다. 닫기 버튼으로 닫을 수는 있지만 다시 켜는 것은 다음 cctv 큐뿐이다
+ *   · 컷씬이 떠 있는 동안에는 모니터를 누를 수 없다
  * - amb: 장소 기본 환경음 위에 덧씌운다. 장면이 바뀌면 풀린다 (src/amb.ts)
  * - photo: 매장 화면(컷씬·CCTV 모달 위) 위에 휴대폰 화면(메신저·사진 앱)을 띄우고 그 안에 사진·영상을 보여 준다.
  *   cut과 같은 규칙: hold = 이 대사부터 몇 줄 동안 보일지 (기본 1), "scene" 이면 장면 끝까지.
  *   그 사이 다른 photo가 나오면 그쪽으로 바뀌고, photo: null 이면 바로 닫는다. 장면이 바뀌면 닫힌다.
  *   (사진을 보는 동안 hold로 잡고, 휴대폰을 내려놓거나 실제 매장을 보는 줄에서 끝나게 둔다)
+ * - memo: 야간 근무 수칙 용지(src/game/rules.ts)를 펼친다(true)·접는다(false). CCTV 모달과 같은 자리(시각과 대사창 사이)에 뜨고
+ *   펼칠 때 종이 소리(paper)를 낸다. 장면이 바뀌면 접힌다. CCTV와 같은 규칙으로 플레이어도 다룬다:
+ *   · 닫기(또는 Esc)로 접으면 다음 memo 큐까지 접혀 있다
+ *   · 매장 안에서 계산대 오른쪽(CCTV 모니터 왼쪽)의 근무 일지를 누르거나 「근무 수칙 보기」로 언제든 다시 펼친다.
+ *     이렇게 펼친 것은 다음 memo 큐·장면 전환에서 풀린다
+ *   · CCTV·수칙·휴대폰 화면 중 하나가 떠 있거나 컷씬이 덮고 있으면 모니터·근무 일지를 누를 수 없다
  * - who: 바로 다음 대사를 말하는 사람. 대사창에 이름표로 붙는다
  * - door: 출입문이 열리고 닫힌다. 문 소리와 문 너머 바깥 빗소리를 크로스페이드로 묶어 낸다 (src/door.ts).
  *   open 하면 빗소리가 장면이 바뀌어도 계속 이어지다가 close 때 잦아든다. close가 없으면 진행이 끝날 때까지.
- *   문 소리는 열 때만 낸다. 닫힐 때 문 소리가 필요하면 { sfx: "door-close" }를 따로 둔다
+ *   문 소리는 열 때만 낸다. 닫힐 때 문 소리가 필요하면 { sfx: "door-close" }를 따로 둔다.
+ *   매장 화면의 자동문 그림도 같이 바뀐다: open이면 문이 열린 그림(src/assets/store/props/door-open.png)을 겹치고
+ *   close면 걷는다(짧은 디졸브). close는 같은 줄의 문 소리(DOOR_SFX, 파일 있는 것. 보통 door-close)가 끝나기 DOOR_CLOSE_LEAD(0.7)초 전에 걷고,
+ *   그 줄에 문 소리가 없으면 바로 걷는다. 열린 채로 장면이 바뀌어도 그대로, 진행이 끝나면 닫힌 그림으로 돌아온다
+ * - doorView: "open": 소리 없이 매장 화면의 자동문만 열린 그림으로 보여 준다. 손님이 드나드는 줄(차임·문 소리가 나는 줄)에 둔다.
+ *   그 줄의 문 소리(DOOR_SFX, 파일 있는 것)가 끝나기 DOOR_CLOSE_LEAD(0.7)초 전에 닫힌다. 한 트랙에 열림 → 닫힘이 다 든 door-open이면 트랙 끝 기준.
+ *   대사를 넘겨도, 장면이 바뀌어도 소리가 끝날 때까지는 열려 있다. 그 줄에 문 소리가 없으면 다음 줄로 넘어갈 때 닫힌다.
+ *   장면 첫 줄이면 장면 앞 소리(intro)의 문 소리를 따르고, 앞 소리가 나는 동안에도 열려 있다.
+ *   door 큐로 열려 있는 동안은 계속 열려 있다
  * - sfx에 wait: true를 주면 그 효과음이 끝날 때까지 대사를 숨기고 진행을 멈춘다 (장면 앞 문 열림처럼).
  *   소리가 끝나면 대사가 나온다
  * - sfx에 walk: [출발, 도착]을 주면 걸음(SFX의 steps)마다 소리 위치를 출발 → 도착으로 옮기고
@@ -333,7 +378,9 @@ export type Cue =
   | { sfx: SfxId; wait?: boolean; walk?: [Spot, Spot] }
   | { amb: AmbId }
   | { photo: PhotoId | null; hold?: number | "scene" }
+  | { memo: boolean }
   | { who: Speaker }
   | { door: "open" | "close" }
+  | { doorView: "open" }
   | { clock: string }
   | { pano: BackdropId | null; afterSfx?: boolean };

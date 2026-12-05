@@ -14,12 +14,37 @@ const SKIP_FADE_IN = 0.005;
 const END_FADE_OUT = 0.03;
 /** 소리가 끝났다는 알림이 오지 않아도(오디오가 멈춰 있는 등) 진행이 멈춰 있지 않게 더 기다려 주는 시간(초) */
 const END_GRACE = 1;
+/** 이보다 작은 샘플(약 -60dBFS)은 들리지 않는 것으로 본다. 파일 끝에 붙은 무음을 잘라 낼 때 쓴다 */
+const SILENCE = 0.001;
+
+/** 버퍼 끝의 무음을 뺀, 소리가 실제로 들리는 끝(초). 버퍼마다 한 번만 잰다 */
+const audibleEnds = new WeakMap<AudioBuffer, number>();
+function audibleEnd(buffer: AudioBuffer): number {
+  let end = audibleEnds.get(buffer);
+  if (end === undefined) {
+    let last = 0;
+    for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+      const data = buffer.getChannelData(ch);
+      for (let i = data.length - 1; i > last; i--)
+        if (Math.abs(data[i]) > SILENCE) {
+          last = i;
+          break;
+        }
+    }
+    end = (last + 1) / buffer.sampleRate;
+    audibleEnds.set(buffer, end);
+  }
+  return end;
+}
 
 type SfxEntry = { file?: string; volume?: number; skip?: number; side?: Side; steps?: number[] };
 const entry = (id: SfxId) => SFX[id] as SfxEntry;
 
 /** 걸어가는 소리: from → to(도)로 걸음마다 위치를 옮기고, 걸음마다 onStep(그 걸음의 방향)을 부른다 */
 export type Walk = { from: number; to: number; onStep?: (deg: number) => void };
+
+/** 파일이 채워진 효과음인지 (없으면 playSfx는 소리 없이 바로 풀린다) */
+export const hasSfxFile = (id: SfxId) => !!entry(id).file;
 
 /** 파일이 있는 효과음을 미리 받아 둔다 (첫 재생이 늦지 않게) */
 export function preloadSfx() {
@@ -34,6 +59,22 @@ export function preloadSfx() {
  * 소리가 끝나면 풀리는 Promise를 돌려준다 (파일이 없거나 못 틀면 바로 풀린다)
  */
 export function playSfx(id: SfxId, walk?: Walk): Promise<void> {
+  return playSfxTimed(id, walk).done;
+}
+
+/**
+ * playSfx와 같이 틀고, 끝나기 lead초 전에 풀리는 nearEnd도 함께 돌려준다 (소리가 lead초보다 짧으면 시작하자마자).
+ * 여기서 끝은 파일 끝이 아니라 소리가 실제로 들리는 끝이다 (door-open.wav처럼 끝에 무음이 붙어 있어도 맞게)
+ * 소리가 일찍 끝나거나(정리) 못 틀면 nearEnd도 그때 풀린다
+ */
+export function playSfxTimed(id: SfxId, walk?: Walk, lead = 0): { done: Promise<void>; nearEnd: Promise<void> } {
+  let near = () => {};
+  const nearEnd = new Promise<void>((r) => (near = r));
+  const done = startSfx(id, walk, lead, () => near()).finally(() => near());
+  return { done, nearEnd };
+}
+
+function startSfx(id: SfxId, walk: Walk | undefined, lead: number, onNearEnd: () => void): Promise<void> {
   const { file, volume = 1, skip = 0, side, steps } = entry(id);
   if (!file) return Promise.resolve();
   const epoch = soundEpoch();
@@ -54,6 +95,7 @@ export function playSfx(id: SfxId, walk?: Walk): Promise<void> {
       };
       const src = playBuffer(buffer, gain, ctx.currentTime, fade, skip);
       const timers: number[] = [];
+      if (lead > 0) timers.push(window.setTimeout(onNearEnd, Math.max(0, audibleEnd(buffer) - skip - lead) * 1000));
       if (moving && walk && steps) {
         const n = steps.length;
         steps.forEach((at, i) => {
