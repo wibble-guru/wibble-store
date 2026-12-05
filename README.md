@@ -84,7 +84,7 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
 | `pano` | 매장 배경을 `BACKDROPS`의 그림으로 바꿔 끼운다. `null`이면 기본 배경. `afterSfx: true`면 같은 줄 효과음이 끝난 뒤 바꾼다 |
 | `who` | 다음 대사를 말하는 사람. 대사창에 이름표(점장·나·손님)로 붙는다. 메시지 카드와 회상 대사에는 안 붙인다 |
 | `sfx` | 효과음. `wait: true`면 소리가 끝날 때까지 대사를 숨기고 멈춘다. `walk: [출발, 도착]`이면 걸음마다 소리 위치와 시선을 옮긴다 |
-| `door` | 출입문 `open` / `close`. `open`은 문 소리와 문 너머 바깥 빗소리를 같이 낸다. 빗소리는 `close`까지 장면이 바뀌어도 이어지고, `close`는 문 소리 없이 빗소리만 잦아들게 한다 |
+| `door` | 출입문 `open` / `close`. `open`은 문 소리와 문 너머 바깥 빗소리를 같이 낸다. 빗소리는 `close`까지 장면이 바뀌어도 이어지고, `close`는 문 소리 없이 빗소리만 잦아들게 한다. 매장 화면의 자동문도 `open`이면 열린 그림, `close`면 닫힌 그림으로 짧은 디졸브로 바뀐다 |
 | `clock` | 장면 중간에 화면 위 시각을 바꾼다 |
 | `amb` | 장소 기본 환경음 위에 덧씌우는 환경음. 장면이 바뀔 때까지 겹쳐 반복한다 |
 
@@ -105,6 +105,7 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
   - CCTV와 같은 규칙: 「닫기」(또는 Esc)로 접으면 다음 `memo` 큐까지 접혀 있고, 매장 안에서 계산대 오른쪽 날개(CCTV 모니터 왼쪽, 컵 옆)의 근무 일지를 누르거나 키보드용 「근무 수칙 보기」로 언제든 다시 펼친다. 장면이 바뀌면 접힌다.
   - 근무 일지와 용지는 배경 그림에 없어서 `src/assets/store/props/memo.png`(파노라마와 같은 구도의 투명 그림)로 모든 배경 위에 늘 얹는다. 원래 그림 왼쪽 계산대의 용지는 대사창에 가려서 누를 수 없다. 누르는 자리는 `projection.ts`의 `MEMO`.
   - CCTV·수칙·휴대폰 화면 중 하나가 떠 있거나 컷씬이 덮고 있으면 모니터도 근무 일지도 누를 수 없다(한 번에 하나만).
+- 자동문 열림: `src/assets/store/props/door-open.png`는 pano.webp의 출입문 부분(크롭 x 360–820, y 150–610)을 생성 모델로 문만 열린 모습으로 고친 뒤 같은 픽셀 자리에 맞춰(어긋남 0, 색 보정 약 2%) 문 둘레만 잘라 낸 투명 그림이다(POS 모니터 자리는 원본 그대로). 원통형 구도 그대로라 원근 보정 뒤에도 이어 붙인 티가 나지 않는다. `door` 큐로 열려 있는 동안 배경(바꿔 끼운 배경 포함) 위에 겹친다.
   - 카메라별 기준 구도 가이드는 `3d/cuts.py`의 `cctv-cam1` `cctv-cam2` `cctv-cam4` `cctv-cam5f` `cctv-cam5r`로 렌더한다.
 - 컷씬은 붙어 있다(`src/view/Cutscene.tsx`). 그림은 `src/assets/cuts/`에 id 이름으로 넣으면 코드 수정 없이 붙는다. 지금 `media.ts`의 `CUTS` 11개 모두 그림이 있다(한 장: `q2a-under` `q4-floor`, 나머지는 두 장). 대본에서 쓰는 것은 `q1d-send` `q2a-under` `q4-floor` `q4-phone` `q5d-door` `exit-phone`이고, `q1a-box` `q4a-lock` `go-out` `exit-door` `exit-reflection`은 대본에서 뺐지만 그림은 남아 있다.
   - `q2a-under.webp` 한 장(.gif .png .jpg .avif도 됨, 움직이는 그림 가능) → 그대로 보여 준다
@@ -162,7 +163,7 @@ src/
   sfx.ts                효과음 재생 (media.ts SFX 중 file이 있는 것만)
   spatial.ts            좌우 위치: 출입문 쪽·화장실 쪽에 고정된 소리가 시선 방향을 따라 움직임, 걸어가는 소리
   door.ts               출입문 큐: 문 소리 + 문 너머 바깥 빗소리 크로스페이드
-  assets/store/         매장 파노라마 pano.webp, 바꿔 끼우는 배경 pano_<id>.webp, 매장 밖 outside.webp, props/ 늘 얹는 소품(근무 일지)
+  assets/store/         매장 파노라마 pano.webp, 바꿔 끼우는 배경 pano_<id>.webp, 매장 밖 outside.webp, props/ 얹는 소품(근무 일지, 열린 자동문)
   assets/cuts/          컷씬 그림 (id 이름)
   assets/cctv/          CCTV 장면 그림 (SHOTS id 이름), idle/ 카메라별 대기 화면 (CAMS id 이름)
   assets/fx/            매장 화면 위 연출 그림 (id 이름, 파노라마와 같은 구도의 투명 그림. 아직 없음)

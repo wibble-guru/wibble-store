@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import panoUrl from "../assets/store/pano.webp";
 import { BACKDROPS, FX, type BackdropId, type FxId } from "../game/media";
 import propsUrl from "../assets/store/props/memo.png";
+import doorOpenUrl from "../assets/store/props/door-open.png";
 import { FRAG, MEMO, MONITOR, PANO, PANO_PX, STOPS, VERT, geometry, panoRectOnScreen, screenToPano } from "./projection";
 
 type Props = {
@@ -23,6 +24,8 @@ type Props = {
   onMonitor?: () => void;
   /** 계산대 오른쪽 근무 일지 위 수칙 용지를 눌렀을 때 (projection.ts MEMO). 모니터와 같은 규칙, 버튼은 「근무 수칙 보기」 */
   onMemo?: () => void;
+  /** 자동문이 열려 있음 (door 큐). 문 자리에 열린 문 그림(props/door-open.png)을 겹치고, 바뀔 때 DISSOLVE_MS 동안 겹쳐 넘어간다 */
+  doorOpen?: boolean;
 };
 
 /** 매장 화면에서 누를 수 있는 물건: 파노라마 위 자리와 키보드용 버튼 이름 */
@@ -73,9 +76,9 @@ for (const [path, url] of Object.entries(fxFiles)) {
 export const fxArt = (id: FxId) => FX_ART[id];
 const FX_ORDER = Object.keys(FX) as FxId[];
 
-/** 연출이 늦게 뜨지 않도록 미리 받아 둔다 */
+/** 연출이 늦게 뜨지 않도록 미리 받아 둔다 (열린 문 그림도) */
 export function preloadFx() {
-  for (const url of Object.values(FX_ART)) new Image().src = url;
+  for (const url of [...Object.values(FX_ART), doorOpenUrl]) new Image().src = url;
 }
 
 /** 그림 하나 받기. 실패하면 null */
@@ -114,10 +117,14 @@ const inRect = (r: { x0: number; x1: number; y0: number; y1: number }, x: number
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** 계산대 뒤에서 본 매장. 원통형 파노라마를 원근 보정해서 그린다 */
-export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonitor, onMemo }: Props) {
+export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonitor, onMemo, doorOpen }: Props) {
   const src = (backdrop && backdropUrl(backdrop)) || panoUrl;
-  // 소품, 그 위에 그림이 있는 연출만 FX 목록 순서대로 (뒤에 있는 것이 위)
-  const layers = [...PROPS, ...FX_ORDER.filter((id) => fx?.includes(id)).flatMap((id) => FX_ART[id] ?? [])];
+  // 소품, 열린 문, 그 위에 그림이 있는 연출만 FX 목록 순서대로 (뒤에 있는 것이 위)
+  const layers = [
+    ...PROPS,
+    ...(doorOpen ? [doorOpenUrl] : []),
+    ...FX_ORDER.filter((id) => fx?.includes(id)).flatMap((id) => FX_ART[id] ?? []),
+  ];
   const layerKey = layers.join(" ");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const glRef = useRef<GL | null>(null);

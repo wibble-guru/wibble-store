@@ -69,6 +69,8 @@ export function App() {
   const [onMonitor, setOnMonitor] = useState<(() => void) | null>(null);
   // 매장 화면의 근무 일지(수칙 용지)를 눌렀을 때 (Play가 수칙을 펼칠 수 있을 때만)
   const [onMemo, setOnMemo] = useState<(() => void) | null>(null);
+  // 자동문이 열려 있는지 (door 큐). 열려 있으면 매장 화면에 문이 열린 그림을 겹친다. 진행이 끝나면 닫힌다
+  const [doorOpen, setDoorOpen] = useState(false);
   // 배경음은 결과 전까지만. 다시 하기로 타이틀에 돌아오면 다시 켠다
   const over = phase.kind === "result";
   useEffect(() => (over ? undefined : startBgm()), [over]);
@@ -101,7 +103,7 @@ export function App() {
 
   return (
     <main className="game">
-      <PanoramaView backdrop={backdrop} fx={fx} lookDeg={look} onYaw={setListenerYaw} onMonitor={onMonitor ?? undefined} onMemo={onMemo ?? undefined} />
+      <PanoramaView backdrop={backdrop} fx={fx} lookDeg={look} onYaw={setListenerYaw} onMonitor={onMonitor ?? undefined} onMemo={onMemo ?? undefined} doorOpen={doorOpen} />
 
       {status === "connecting" && (
         <div className="overlay">
@@ -123,7 +125,7 @@ export function App() {
       )}
 
       {phase.kind === "play" && (
-        <Play onLook={setLook} onBackdrop={setBackdrop} onFx={setFx} onMonitor={(fn) => setOnMonitor(() => fn)} onMemo={(fn) => setOnMemo(() => fn)} onFinish={finish} />
+        <Play onLook={setLook} onBackdrop={setBackdrop} onFx={setFx} onMonitor={(fn) => setOnMonitor(() => fn)} onMemo={(fn) => setOnMemo(() => fn)} onDoor={setDoorOpen} onFinish={finish} />
       )}
 
       {phase.kind === "result" && (
@@ -188,6 +190,7 @@ function Play({
   onFx,
   onMonitor,
   onMemo,
+  onDoor,
   onFinish,
 }: {
   onLook: (deg: number) => void;
@@ -197,6 +200,8 @@ function Play({
   onMonitor: (fn: (() => void) | null) => void;
   /** 매장 화면의 근무 일지(수칙 용지)를 눌렀을 때 할 일. null = 지금은 못 누름 */
   onMemo: (fn: (() => void) | null) => void;
+  /** door 큐로 자동문이 열리고(true) 닫힐 때(false). 매장 화면의 문 그림을 바꾼다 */
+  onDoor: (open: boolean) => void;
   onFinish: (s: GameState) => void;
 }) {
   const [game, setGame] = useState(() => newGame(START));
@@ -312,14 +317,20 @@ function Play({
   // 출입문 소리를 미리 받고, 진행이 끝나면(결과·다시 하기) 남은 바깥 빗소리를 끈다
   useEffect(() => {
     preloadDoor();
-    return resetDoor;
+    return () => {
+      resetDoor();
+      onDoor(false);
+    };
   }, []);
   // 장면 앞 소리(intro): 소리를 틀고 wait초 동안 대사창을 비워 둔 뒤 첫 대사를 보여 준다
   const [introDone, setIntroDone] = useState<string | null>(null);
   const entering = !!node.intro && introDone !== node.id;
   useEffect(() => {
     if (!node.intro) return;
-    node.intro.cues.forEach((c) => runSound(c, onLook));
+    node.intro.cues.forEach((c) => {
+      runSound(c, onLook);
+      if ("door" in c) onDoor(c.door === "open");
+    });
     const t = window.setTimeout(() => setIntroDone(node.id), node.intro.wait * 1000);
     return () => window.clearTimeout(t);
   }, [node]);
@@ -338,6 +349,8 @@ function Play({
     for (const c of cues) {
       // 장면 중간에 시각이 바뀌는 줄 (시간 경과 몽타주 등)
       if ("clock" in c) setClock(c.clock);
+      // 자동문: 소리는 runSound, 매장 화면의 문 그림은 App이 바꾼다
+      if ("door" in c) onDoor(c.door === "open");
       const played = runSound(c, onLook);
       if (played && "sfx" in c) {
         sounds.push(played);
