@@ -354,7 +354,7 @@
   animation: fade-in 0.25s ease-out;
 }
 
-/* 꺼질 때 (App.tsx CCTV_CLOSE_MS = 0.22s 동안 더 그린다) */
+/* 닫힐 때 (App.tsx CCTV_CLOSE_MS = 0.22s 동안 더 그린다) */
 .cctv-dim.closing {
   animation: cctv-fade-out 0.22s ease-in forwards;
 }
@@ -639,14 +639,10 @@
     idle-flicker 7.3s steps(1) infinite;
 }
 
-/* 꺼질 때: 화면이 가로줄로 접히며 모니터가 사라진다 */
+/* 닫힐 때: 모니터가 그대로 흐려지며 사라진다 (CCTV가 꺼지는 것이 아니라 화면만 닫는 것) */
 .cctv.closing .monitor,
 .cctv.closing .phone-feed {
   animation: cctv-fade-out 0.22s ease-in forwards;
-}
-
-.cctv.closing .screen {
-  animation: crt-off 0.18s ease-in forwards;
 }
 
 .cam.on {
@@ -727,18 +723,6 @@
   }
 }
 
-@keyframes crt-off {
-  60% {
-    transform: scaleY(0.04);
-    filter: brightness(2.5);
-  }
-  to {
-    transform: scale(0.4, 0.01);
-    filter: brightness(3);
-    opacity: 0;
-  }
-}
-
 @keyframes feed-cut {
   0% {
     transform: translateX(-3%) skewX(-6deg);
@@ -800,8 +784,7 @@
   .cam .feed.plate,
   .cam .feed.cut,
   .cam .noise,
-  .monitor-spot,
-  .cctv.closing .screen {
+  .monitor-spot {
     /* 위의 .cam.on .feed.cut 같은 더 구체적인 규칙까지 끈다 */
     animation: none !important;
   }

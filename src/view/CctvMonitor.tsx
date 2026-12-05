@@ -3,7 +3,6 @@ import { CAMS, SHOTS, type CamId, type ShotId } from "../game/media";
 import pano from "../assets/store/pano.webp";
 import { PANO } from "./projection";
 import { setCctvAmbience } from "../amb";
-import { soundEpoch } from "../audio";
 import { playSfx } from "../sfx";
 
 /**
@@ -19,9 +18,9 @@ import { playSfx } from "../sfx";
  * - 둘 다 없으면 매장 파노라마를 잘라 흑백으로 쓴다. 시각·REC·CAM 이름은 화면 위 글자로 그린다.
  *
  * 화면이 바뀔 때(같은 모달에서 다음 cctv 큐): 모달·모니터는 그대로 두고 바뀐 칸의 그림만 짧게 끊겨 바뀐다(.feed.cut).
- * 켜짐·꺼짐 애니메이션은 모달이 실제로 열리고 닫힐 때만 (closing = 닫히는 중, App.tsx가 잠깐 더 그린다).
+ * 켜짐 애니메이션과 닫힐 때 페이드아웃은 모달이 실제로 열리고 닫힐 때만 (closing = 닫히는 중, App.tsx가 잠깐 더 그린다).
  *
- * 소리: 열릴 때 cctv-on, 닫힐 때(closing이 되거나 사라질 때) cctv-off, 열려 있는 동안 환경음 cctv-noise (useModalSound).
+ * 소리: 열릴 때 cctv-on, 열려 있는 동안 환경음 cctv-noise (useModalSound). 닫을 때는 화면만 닫는 것이라 소리 없이 페이드아웃한다.
  * 파일이 없으면 조용하다.
  */
 
@@ -110,7 +109,7 @@ export function CctvMonitor({
   shot: ShotId | null;
   clock: string;
   bare?: boolean;
-  /** 닫히는 중 (꺼짐 애니메이션) */
+  /** 닫히는 중 (페이드아웃) */
   closing?: boolean;
   /** 닫기 버튼 */
   onClose: () => void;
@@ -170,21 +169,16 @@ function Feed({ cam, shot, cut }: { cam: CamId; shot: ShotId | null; cut: boolea
 }
 
 /**
- * 모달이 열릴 때 cctv-on, 닫힐 때 cctv-off를 내고, 열려 있는 동안 녹화 잡음(AMB cctv-noise)을 깐다.
- * on: 열려 있음 (닫히는 애니메이션 중에는 false라서 그때 꺼짐 소리가 난다).
+ * 모달이 열릴 때 cctv-on을 내고, 열려 있는 동안 녹화 잡음(AMB cctv-noise)을 깐다.
+ * on: 열려 있음 (닫히는 페이드아웃 중에는 false라서 그때 잡음이 물러난다). 닫힐 때 효과음은 없다.
  * 화면(shot)만 바뀔 때는 모달이 그대로 있으므로 아무 소리도 내지 않는다.
- * 결과 전송으로 모든 소리가 정리된 뒤(soundEpoch가 바뀐 뒤) 닫히는 것이면 cctv-off를 내지 않는다.
  */
 function useModalSound(on: boolean) {
   useEffect(() => {
     if (!on) return;
-    const epoch = soundEpoch();
     void playSfx("cctv-on");
     setCctvAmbience(true);
-    return () => {
-      setCctvAmbience(false);
-      if (epoch === soundEpoch()) void playSfx("cctv-off");
-    };
+    return () => setCctvAmbience(false);
   }, [on]);
 }
 

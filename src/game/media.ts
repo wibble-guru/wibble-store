@@ -258,11 +258,10 @@ export const SFX = {
     steps: [0.215, 1.135, 1.955, 2.885, 3.705, 4.64],
   },
   "sensor-beep": { source: "library", side: "left", desc: "출입 센서 감지음" },
-  // CCTV 모달: 열기·닫기 소리(cctv-on, cctv-off)는 모달이 알아서 낸다 (view/CctvMonitor.tsx). 화면만 바뀔 때는 안 낸다
+  // CCTV 모달: 열 때 소리(cctv-on)는 모달이 알아서 낸다 (view/CctvMonitor.tsx). 닫을 때와 화면만 바뀔 때는 소리가 없다
   "cctv-on": { source: "library", desc: "CCTV 모니터 켜짐 (모달 열림)" },
   "cctv-rewind": { source: "library", desc: "녹화 영상 되감기" },
   "cctv-save": { source: "library", desc: "화면 저장 비프음" },
-  "cctv-off": { source: "library", desc: "CCTV 화면 꺼짐" },
 } satisfies Record<string, Sound>;
 export type SfxId = keyof typeof SFX;
 

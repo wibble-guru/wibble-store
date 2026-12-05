@@ -158,7 +158,7 @@ export function App() {
 
 /** pano 큐의 afterSfx: 효과음이 끝나고 배경을 바꾸기까지 */
 const BACKDROP_AFTER_SFX_MS = 100;
-/** CCTV 모달 꺼짐 애니메이션 (styles.css .cctv.closing 과 맞춘다) */
+/** CCTV 모달 닫힘 페이드아웃 (styles.css .cctv.closing 과 맞춘다) */
 const CCTV_CLOSE_MS = 220;
 
 /**
@@ -237,7 +237,7 @@ function Play({
     setCctvClosed(cctvKey);
     setCctvManual(null);
   };
-  // 닫힐 때 꺼짐 애니메이션 동안 마지막 화면을 그대로 그린다
+  // 닫힐 때 페이드아웃 동안 마지막 화면을 그대로 그린다
   const cctvShown = usePresence(cctvOpen, CCTV_CLOSE_MS);
   const lastShot = useRef<ShotId | null>(null);
   if (cctvOpen) lastShot.current = cctvCue.shot;

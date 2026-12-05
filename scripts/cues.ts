@@ -121,7 +121,6 @@ const autoUse = (kind: "효과음" | "환경음", id: string): string[] => {
   const at: string[] = [];
   if (kind === "효과음") {
     if (id === "cctv-on") at.push("CCTV 모달이 열릴 때 (자동)");
-    if (id === "cctv-off") at.push("CCTV 모달이 닫힐 때 (자동)");
     for (const [cut, c] of Object.entries(CUTS) as [string, { swapSfx?: string }][])
       if (c.swapSfx === id) at.push(`컷씬 \`${cut}\` 1번 → 2번 넘김 (자동)`);
   } else {
