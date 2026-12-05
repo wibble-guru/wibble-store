@@ -3,9 +3,10 @@
  *   pnpm cues
  *
  * - 컷씬·CCTV·휴대폰 화면·화면 연출·효과음·환경음: 어느 장면 어느 대사에서 쓰이는지
+ * - 휴대폰 화면 그림(src/assets/photos/)이 있는지
  * - 목록(media.ts)에 있는데 대본에서 안 쓰이는 항목
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { resolveLines, type Beat } from "../src/game/engine.ts";
 import { AMB, BACKDROPS, CAMS, CUTS, FX, PHOTOS, PLACE_AMB, SFX, SHOTS, type Cue } from "../src/game/media.ts";
 
@@ -34,7 +35,7 @@ const short = (t: string) => t.replace(/\n/g, " ").slice(0, 40);
 const where = (pick: (c: Cue) => string | null | undefined, id: string) =>
   uses
     .filter((u) => pick(u.cue) === id)
-    .map((u) => `${u.scene} 「${short(u.text)}」${"cut" in u.cue ? holdNote(u.cue.hold) : ""}`);
+    .map((u) => `${u.scene} 「${short(u.text)}」${"cut" in u.cue || "photo" in u.cue ? holdNote(u.cue.hold) : ""}`);
 
 const out: string[] = [];
 const unused: string[] = [];
@@ -72,7 +73,14 @@ out.push("## CCTV 모달\n", "| 칸 | 비추는 곳 |", "|---|---|");
 for (const [cam, desc] of Object.entries(CAMS)) out.push(`| ${cam} | ${desc} |`);
 out.push("");
 section("CCTV 장면", SHOTS, (c) => ("cctv" in c ? c.cctv : null), (id) => ` · **${SHOTS[id].cam} ${SHOTS[id].mode}**`);
-section("휴대폰 사진·영상 화면", PHOTOS, (c) => ("photo" in c ? c.photo : null));
+out.push(
+  "## 휴대폰 화면 그림 파일\n",
+  "`src/assets/photos/`에 id 이름으로 넣으면 바로 붙는다. `<id>.webp`(.png .jpg .avif .gif도 됨) 한 장. 영상도 지금은 한 장(움직이는 GIF·WebP 가능). 쓰이는 곳의 (N줄)은 휴대폰 화면이 떠 있는 대사 수.",
+  "",
+);
+const photoFiles = existsSync("src/assets/photos") ? readdirSync("src/assets/photos") : [];
+const hasPhoto = (id: string) => photoFiles.some((f) => /\.(gif|webp|png|jpe?g|avif)$/i.test(f) && f.replace(/\.[^.]+$/, "") === id);
+section("휴대폰 사진·영상 화면", PHOTOS, (c) => ("photo" in c ? c.photo : null), (id) => (hasPhoto(id) ? " · 그림 있음" : " · **그림 없음**"));
 section("매장 화면 위 연출", FX, (c) => ("fx" in c ? c.fx : null));
 out.push("## 매장 배경 그림 파일\n", "`src/assets/store/pano_<id>.webp`. `pano.webp`와 같은 구도·크기(2016×780). 큐 `pano: null`은 기본 배경으로 되돌린다.", "");
 section("매장 배경", BACKDROPS, (c) => ("pano" in c ? c.pano : null));

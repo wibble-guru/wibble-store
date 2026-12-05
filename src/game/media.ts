@@ -6,7 +6,7 @@
  * 그림·소리 파일이 생기면 해당 항목의 file 칸을 채운다.
  * 어느 장면에서 쓰이는지는 `pnpm cues`가 docs/CUES.md 로 뽑아 준다.
  *
- * 컷씬·CCTV 모달·휴대폰 화면의 디자인은 Figma에서 확정한 뒤 만든다. 지금은 자리만 잡아 둔다.
+ * 컷씬·CCTV 모달·휴대폰 화면의 최종 디자인은 Figma에서 확정한 뒤 만든다. 지금은 기능 확인용 틀만 있다.
  */
 import type { Spot } from "./engine";
 
@@ -108,7 +108,12 @@ export type ShotId = keyof typeof SHOTS;
 
 // ------------------------------------------------------------------ 휴대폰 사진·영상 화면
 
-/** 메신저·사진 앱 안에 들어가는 그림. 휴대폰 화면 디자인은 Figma에서 확정한 뒤 만든다 */
+/**
+ * 메신저·사진 앱 안에 들어가는 그림. 매장 화면 위에 휴대폰 틀로 띄운다 (view/PhoneScreen.tsx).
+ * 그림은 file 칸 대신 src/assets/photos/ 에 id 이름(`q4-photo.webp`, .png .jpg .avif .gif도 됨)으로 넣으면 바로 붙는다.
+ * 영상(-video)도 지금은 그림 한 장으로 보여 준다. 움직임이 필요하면 움직이는 GIF·WebP로 넣는다.
+ * 파일이 없으면 어두운 빈 화면. 휴대폰 틀의 최종 디자인은 Figma에서 확정한 뒤 바꾼다
+ */
 export const PHOTOS = {
   "q1d-photo": { desc: "(Q1-D) 점장에게 보낸 과자 진열대 사진. 통로 끝 냉장고 유리 앞에 사람 어깨 같은 흐릿한 얼룩" },
   "q2d-video": { desc: "(Q2-D) 카운터 아래를 찍은 영상. 전선과 박스뿐, 아무도 없다" },
@@ -251,7 +256,10 @@ export type Speaker = keyof typeof SPEAKERS;
  *   frame: N 이면 두 장짜리 중 N번 그림만 넘김·효과음 없이 바로 보여 준다 (앞 장면의 컷씬을 이어 갈 때, 화면이 다시 꺼질 때)
  * - cctv: 모달을 열거나 장면을 바꾼다. null 이면 닫는다. 장면(노드)이 바뀌면 자동으로 닫힌다
  * - amb: 장소 기본 환경음 위에 덧씌운다. 장면이 바뀌면 풀린다
- * - photo: 휴대폰 화면(메신저·사진 앱) 안에 사진·영상을 띄운다. 지금은 자리만 잡혀 있다
+ * - photo: 매장 화면(컷씬·CCTV 모달 위) 위에 휴대폰 화면(메신저·사진 앱)을 띄우고 그 안에 사진·영상을 보여 준다.
+ *   cut과 같은 규칙: hold = 이 대사부터 몇 줄 동안 보일지 (기본 1), "scene" 이면 장면 끝까지.
+ *   그 사이 다른 photo가 나오면 그쪽으로 바뀌고, photo: null 이면 바로 닫는다. 장면이 바뀌면 닫힌다.
+ *   (사진을 보는 동안 hold로 잡고, 휴대폰을 내려놓거나 실제 매장을 보는 줄에서 끝나게 둔다)
  * - who: 바로 다음 대사를 말하는 사람. 대사창에 이름표로 붙는다
  * - door: 출입문이 열리고 닫힌다. 문 소리와 문 너머 바깥 빗소리를 크로스페이드로 묶어 낸다 (src/door.ts).
  *   open 하면 빗소리가 장면이 바뀌어도 계속 이어지다가 close 때 잦아든다. close가 없으면 진행이 끝날 때까지.
@@ -270,7 +278,7 @@ export type Cue =
   | { fx: FxId }
   | { sfx: SfxId; wait?: boolean; walk?: [Spot, Spot] }
   | { amb: AmbId }
-  | { photo: PhotoId }
+  | { photo: PhotoId | null; hold?: number | "scene" }
   | { who: Speaker }
   | { door: "open" | "close" }
   | { clock: string }
