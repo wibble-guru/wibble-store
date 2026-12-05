@@ -21,6 +21,9 @@ const entry = (id: SfxId) => SFX[id] as SfxEntry;
 /** 걸어가는 소리: from → to(도)로 걸음마다 위치를 옮기고, 걸음마다 onStep(그 걸음의 방향)을 부른다 */
 export type Walk = { from: number; to: number; onStep?: (deg: number) => void };
 
+/** 파일이 채워진 효과음인지 (없으면 playSfx는 소리 없이 바로 풀린다) */
+export const hasSfxFile = (id: SfxId) => !!entry(id).file;
+
 /** 파일이 있는 효과음을 미리 받아 둔다 (첫 재생이 늦지 않게) */
 export function preloadSfx() {
   for (const id of Object.keys(SFX) as SfxId[]) {
