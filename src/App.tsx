@@ -480,7 +480,7 @@ function useGameKeys(onKey: (e: KeyboardEvent) => boolean) {
       if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target;
       if (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      // 매장 화면의 「CCTV 보기」·모달의 전원 버튼에 포커스가 있으면 스페이스·엔터는 그 버튼을 누른다 (대사를 넘기지 않음)
+      // 매장 화면의 「CCTV 보기」·모달의 닫기 버튼에 포커스가 있으면 스페이스·엔터는 그 버튼을 누른다 (대사를 넘기지 않음)
       if (isConfirm(e) && t instanceof HTMLElement && t.closest("[data-native-keys]")) return;
       if (e.repeat) {
         if (isConfirm(e)) e.preventDefault();

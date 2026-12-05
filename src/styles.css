@@ -376,8 +376,8 @@
   width: min(100cqw, 760px, calc(100cqh / 1.3 * 16 / 9));
 }
 
-/* 전원 버튼: 모니터 아래 베젤 오른쪽 (휴대폰 영상은 화면 오른쪽 아래). 모달 레이어는 포인터를 통과시키므로 버튼만 받는다 */
-.cctv-power {
+/* 닫기 버튼: 모니터 아래 베젤 오른쪽 (휴대폰 영상은 화면 오른쪽 아래). 모달 레이어는 포인터를 통과시키므로 버튼만 받는다 */
+.cctv-close {
   position: absolute;
   right: 2.2%;
   bottom: 0;
@@ -387,7 +387,7 @@
   align-items: center;
   gap: 6px;
   min-height: 30px;
-  padding: 0 12px 0 10px;
+  padding: 0 14px;
   border: 1px solid #5a5552;
   border-radius: 15px;
   background: linear-gradient(#2a2725, #121110);
@@ -398,31 +398,18 @@
   cursor: pointer;
 }
 
-.cctv-power:hover,
-.cctv-power:focus-visible {
+.cctv-close:hover,
+.cctv-close:focus-visible {
   border-color: var(--lamp);
   color: #fff;
 }
 
-.cctv-power:focus-visible {
+.cctv-close:focus-visible {
   outline: 2px solid var(--lamp);
   outline-offset: 2px;
 }
 
-.cctv-power .led {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #4cff7a;
-  box-shadow: 0 0 6px #4cff7a;
-}
-
-.cctv.closing .cctv-power .led {
-  background: #3a2a20;
-  box-shadow: none;
-}
-
-.phone-feed .cctv-power {
+.phone-feed .cctv-close {
   right: 8px;
   bottom: 8px;
   translate: none;

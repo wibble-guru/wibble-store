@@ -112,7 +112,7 @@ export function CctvMonitor({
   bare?: boolean;
   /** 닫히는 중 (꺼짐 애니메이션) */
   closing?: boolean;
-  /** 전원 버튼 */
+  /** 닫기 버튼 */
   onClose: () => void;
 }) {
   const active = shot ? SHOTS[shot] : null;
@@ -151,9 +151,8 @@ export function CctvMonitor({
             );
           })}
         </div>
-        <button className="cctv-power" onClick={onClose} disabled={closing} data-native-keys aria-label="CCTV 끄기">
-          <span className="led" aria-hidden="true" />
-          <span aria-hidden="true">⏻ 끄기</span>
+        <button className="cctv-close" onClick={onClose} disabled={closing} data-native-keys aria-label="CCTV 화면 닫기">
+          닫기
         </button>
       </div>
     </div>
