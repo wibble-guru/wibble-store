@@ -32,6 +32,7 @@ import { Cutscene, preloadCuts } from "./view/Cutscene";
 import outsideArt from "./assets/store/outside.webp";
 import { PanoramaView, preloadBackdrops } from "./view/PanoramaView";
 import { stopAllAudio } from "./audio";
+import { setAmbience, stopAmbience } from "./amb";
 import { setListenerYaw, setSpatialCentered } from "./spatial";
 import { startBgm } from "./bgm";
 import { closeDoor, openDoor, preloadDoor, resetDoor } from "./door";
@@ -61,8 +62,9 @@ export function App() {
   function finish(state: GameState) {
     const type = decideType(state.scores, state.picks, TYPES);
     const sent = game.sendResult(type.id, { title: type.name, summary: type.summary });
-    // 결과를 보내는 순간 배경음·효과음·출입문 빗소리를 모두 정리한다
+    // 결과를 보내는 순간 배경음·환경음·효과음·출입문 빗소리를 모두 정리한다
     resetDoor();
+    stopAmbience();
     stopAllAudio();
     setPhase({ kind: "result", type, state, sent });
   }
@@ -175,6 +177,10 @@ function Play({
     for (const b of beats.slice(0, lineIdx + 1)) for (const c of b.cues) if ("cctv" in c) shot = c.cctv;
     return shot;
   }, [beats, lineIdx]);
+  // 환경음 (src/amb.ts): 장소 기본 + 이 장면에서 지금 줄까지 나온 amb 큐. 장면이 바뀌면 풀리고, 진행이 끝나면 끈다
+  const ambs = beats.slice(0, lineIdx + 1).flatMap((b) => b.cues.flatMap((c) => ("amb" in c ? [c.amb] : [])));
+  useEffect(() => setAmbience(place, ambs), [place, ambs.join()]);
+  useEffect(() => stopAmbience, []);
   const cut = useMemo(() => cutAt(beats, lineIdx), [beats, lineIdx]);
   // 바로 앞 줄에도 컷씬이 떠 있었으면 매장 화면을 거치지 않고 바로 바꾼다 (페이드인 없음)
   const cutChained = useMemo(() => !!cut && cut.at > 0 && cutAt(beats, cut.at - 1) !== null, [beats, cut]);

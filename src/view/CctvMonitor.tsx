@@ -2,6 +2,9 @@ import { useEffect, useState } from "preact/hooks";
 import { CAMS, SHOTS, type CamId, type ShotId } from "../game/media";
 import pano from "../assets/store/pano.webp";
 import { PANO } from "./projection";
+import { setCctvAmbience } from "../amb";
+import { soundEpoch } from "../audio";
+import { playSfx } from "../sfx";
 
 /**
  * CCTV 모달: 모니터 하나에 4분할(시안 순서 CAM1 CAM2 / CAM5 CAM4).
@@ -11,6 +14,8 @@ import { PANO } from "./projection";
  *
  * 장면 그림은 src/assets/cctv/ 에 장면 id 이름(`q8-live.webp`)으로 넣으면 지금 장면이 비추는 칸에 깔린다.
  * 그림이 없는 장면과 나머지 칸은 매장 파노라마를 잘라 흑백으로 쓴다. 시각·REC·CAM 이름은 화면 위 글자로 그린다.
+ *
+ * 소리: 열릴 때 cctv-on, 닫힐 때 cctv-off, 열려 있는 동안 환경음 cctv-noise (useModalSound). 파일이 없으면 조용하다.
  */
 
 const shotFiles = import.meta.glob<string>("../assets/cctv/*.{webp,png,jpg,jpeg,avif}", {
@@ -72,6 +77,7 @@ function crop(cam: CamId) {
 
 export function CctvMonitor({ shot, clock, bare = false }: { shot: ShotId; clock: string; bare?: boolean }) {
   const { cam, mode } = SHOTS[shot];
+  useModalSound();
   const secs = useTicker(mode === "live" || mode === "replay" ? 1 : mode === "rewind" ? -7 : 0);
 
   return (
@@ -99,6 +105,23 @@ export function CctvMonitor({ shot, clock, bare = false }: { shot: ShotId; clock
       </div>
     </div>
   );
+}
+
+/**
+ * 모달이 열릴 때 cctv-on, 닫힐 때 cctv-off를 내고, 열려 있는 동안 녹화 잡음(AMB cctv-noise)을 깐다.
+ * 화면(shot)만 바뀔 때는 모달이 그대로 있으므로 아무 소리도 내지 않는다.
+ * 결과 전송으로 모든 소리가 정리된 뒤(soundEpoch가 바뀐 뒤) 닫히는 것이면 cctv-off를 내지 않는다.
+ */
+function useModalSound() {
+  useEffect(() => {
+    const epoch = soundEpoch();
+    void playSfx("cctv-on");
+    setCctvAmbience(true);
+    return () => {
+      setCctvAmbience(false);
+      if (epoch === soundEpoch()) void playSfx("cctv-off");
+    };
+  }, []);
 }
 
 /** 초 단위 시계. step 만큼 1초마다 더한다(되감기는 음수) */

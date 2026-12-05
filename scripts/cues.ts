@@ -3,6 +3,7 @@
  *   pnpm cues
  *
  * - 컷씬·CCTV·휴대폰 화면·화면 연출·효과음·환경음: 어느 장면 어느 대사에서 쓰이는지
+ * - 효과음·환경음: 출처·설명·파일 이름(없으면 **없음**)·쓰이는 곳. 파일 없는 것부터
  * - 목록(media.ts)에 있는데 대본에서 안 쓰이는 항목
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -76,7 +77,6 @@ section("휴대폰 사진·영상 화면", PHOTOS, (c) => ("photo" in c ? c.phot
 section("매장 화면 위 연출", FX, (c) => ("fx" in c ? c.fx : null));
 out.push("## 매장 배경 그림 파일\n", "`src/assets/store/pano_<id>.webp`. `pano.webp`와 같은 구도·크기(2016×780). 큐 `pano: null`은 기본 배경으로 되돌린다.", "");
 section("매장 배경", BACKDROPS, (c) => ("pano" in c ? c.pano : null));
-section("효과음", SFX, (c) => ("sfx" in c ? c.sfx : null));
 
 out.push(
   "## 출입문 (문 소리 + 바깥 빗소리)\n",
@@ -87,14 +87,55 @@ out.push(
 );
 for (const d of ["open", "close"]) out.push(`| \`door: ${d}\` | ${where((c) => ("door" in c ? c.door : null), d).join("<br>") || "—"} |`);
 out.push("");
-section("환경음", AMB, (c) => ("amb" in c ? c.amb : null), (id) => {
-  const places = Object.entries(PLACE_AMB).filter(([, ids]) => ids.includes(id)).map(([p]) => (p === "inside" ? "매장 안" : "매장 밖"));
-  return places.length ? ` · 기본: ${places.join(", ")}` : "";
-});
-// 모달·장소가 알아서 트는 소리는 대본에 큐가 없어도 된다
-const auto = new Set(["효과음 cctv-on", "효과음 cctv-off", "환경음 store", "환경음 rain-in", "환경음 rain-out", "환경음 street", "환경음 cctv-noise"]);
 
-const warn = unused.filter((u) => !auto.has(u));
+// ------------------------------------------------------------------ 소리 파일 (효과음·환경음): 파일 없는 것부터
+
+type SoundEntry = { desc: string; source: "record" | "library"; file?: string; duck?: number };
+/** 대본 큐 없이 코드가 알아서 트는 곳 */
+const autoUse = (kind: "효과음" | "환경음", id: string): string[] => {
+  const at: string[] = [];
+  if (kind === "효과음") {
+    if (id === "cctv-on") at.push("CCTV 모달이 열릴 때 (자동)");
+    if (id === "cctv-off") at.push("CCTV 모달이 닫힐 때 (자동)");
+    for (const [cut, c] of Object.entries(CUTS) as [string, { swapSfx?: string }][])
+      if (c.swapSfx === id) at.push(`컷씬 \`${cut}\` 1번 → 2번 넘김 (자동)`);
+  } else {
+    if (id === "cctv-noise") at.push("CCTV 모달이 열려 있는 동안 (자동)");
+    for (const [place, ids] of Object.entries(PLACE_AMB) as [string, string[]][])
+      if (ids.includes(id)) at.push(`${place === "inside" ? "매장 안" : "매장 밖"} 기본 (자동)`);
+  }
+  return at;
+};
+const sounds = [
+  ...Object.entries(SFX).map(([id, e]) => ({ kind: "효과음" as const, id, e: e as SoundEntry, pick: (c: Cue) => ("sfx" in c ? c.sfx : null) })),
+  ...Object.entries(AMB).map(([id, e]) => ({ kind: "환경음" as const, id, e: e as SoundEntry, pick: (c: Cue) => ("amb" in c ? c.amb : null) })),
+].map((s) => {
+  const scripted = where(s.pick, s.id);
+  if (!scripted.length && !autoUse(s.kind, s.id).length) unused.push(`${s.kind} ${s.id}`);
+  return { ...s, at: [...autoUse(s.kind, s.id), ...scripted] };
+});
+const missing = sounds.filter((s) => !s.e.file);
+const countOf = (list: typeof sounds, kind: string) => list.filter((s) => s.kind === kind).length;
+out.push(
+  "## 소리 파일 (효과음·환경음)\n",
+  `파일 없음 **${missing.length}개** / 전체 ${sounds.length}개 (효과음 ${countOf(missing, "효과음")}/${countOf(sounds, "효과음")}, 환경음 ${countOf(missing, "환경음")}/${countOf(sounds, "환경음")}). 파일 없는 것부터 적는다.`,
+  "",
+  "`public/soundTrack/`에 파일을 넣고 `src/game/media.ts`의 `SFX`·`AMB` 항목 `file` 칸에 파일 이름을 쓰면 코드 수정 없이 난다. 파일이 없는 소리는 조용히 넘어간다.",
+  "환경음은 끊김 없이 반복한다(`src/amb.ts`). 장소 기본은 장소가 바뀔 때 크로스페이드로 바뀌고, `amb` 큐는 장면이 바뀔 때까지 그 위에 겹친다.",
+  "배경음 `idle.wav`·`rain.wav`(`src/bgm.ts`)는 장소와 상관없이 계속 난다. 단 `rain.wav`는 지금 장소의 `rain-in`/`rain-out`이 실제로 나는 동안 잦아들고, 문 너머 바깥 빗소리(출입문)는 매장 밖에서 `rain-out`이 나는 동안 잦아든다. duck이 있는 환경음은 나는 동안 장소 기본 환경음과 배경음을 그 배율로 낮춘다.",
+  "",
+  "| id | 종류 | 출처 | 설명 | 파일 | 쓰이는 곳 |",
+  "|---|---|---|---|---|---|",
+);
+for (const s of [...missing, ...sounds.filter((x) => x.e.file)]) {
+  const duck = s.e.duck !== undefined ? ` (나는 동안 매장 소리 ×${s.e.duck})` : "";
+  out.push(
+    `| \`${s.id}\` | ${s.kind} | ${s.e.source === "record" ? "직접 녹음" : "라이브러리"} | ${s.e.desc}${duck} | ${s.e.file ? `\`${s.e.file}\`` : "**없음**"} | ${s.at.join("<br>") || "—"} |`,
+  );
+}
+out.push("");
+
+const warn = unused;
 if (warn.length) out.push("## 대본에서 안 쓰이는 항목\n", ...warn.map((w) => `- ${w}`), "");
 
 mkdirSync("docs", { recursive: true });
@@ -104,4 +145,5 @@ const count = (k: string) => uses.filter((u) => k in u.cue).length;
 console.log(
   `docs/CUES.md · 컷씬 ${count("cut")} · CCTV ${count("cctv")} · 연출 ${count("fx")} · 효과음 ${count("sfx")} · 환경음 ${count("amb")} · 휴대폰 화면 ${count("photo")}`,
 );
+console.log(`소리 파일 없음 ${missing.length}개 / ${sounds.length}개`);
 if (warn.length) console.log(`안 쓰이는 항목: ${warn.join(", ")}`);
