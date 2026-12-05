@@ -92,7 +92,7 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
 
 - 장면의 `place: "outside"`부터는 매장 밖이다(Q7-A, Q7-B, Q8-OUT, END-EXIT-IN). 배경은 `outside.webp` 한 장이다(위 매장 화면 절 참고).
 - CCTV 모달은 기능 확인용으로 붙어 있다(`src/view/CctvMonitor.tsx`): 4분할 모니터(CAM1 CAM2 / CAM5 CAM4)에서 장면의 카메라 칸을 강조하고 영상 상태(실시간·되돌려 보기·되감기·저장)를 표시한다. 매장 밖에서는 휴대폰으로 받아 보는 화면이라 모니터 틀 없이 그 카메라 한 칸만 띄운다.
-  - 장면 그림은 `src/assets/cctv/`에 장면 id 이름(`q8-live.webp`, .png .jpg .avif도 됨)으로 넣으면 코드 수정 없이 지금 장면이 비추는 칸에 깔린다. **이 폴더는 아직 없다**(그림 0장).
+  - 장면 그림은 `src/assets/cctv/`에 장면 id 이름(`q8-live.webp`, .png .jpg .avif도 됨)으로 넣으면 코드 수정 없이 지금 장면이 비추는 칸에 깔린다. 지금 25장 모두 있다(1280×720 JPG, 글자·시각 없음 — 화면 위 글자는 게임이 그린다).
   - 그림이 없는 장면과 나머지 칸은 매장 파노라마를 잘라 흑백으로 쓴다. 시각·REC·CAM 이름은 그 위에 글자로 그린다.
   - 카메라별 기준 구도 가이드는 `3d/cuts.py`의 `cctv-cam1` `cctv-cam2` `cctv-cam4` `cctv-cam5f` `cctv-cam5r`로 렌더한다.
 - 컷씬은 붙어 있다(`src/view/Cutscene.tsx`). 그림은 `src/assets/cuts/`에 id 이름으로 넣으면 코드 수정 없이 붙는다. 지금 `media.ts`의 `CUTS` 11개 모두 그림이 있다(한 장: `q1d-send` `q2a-under` `q4-floor`, 나머지는 두 장). 대본에서 쓰는 것은 `q1d-send` `q2a-under` `q4-floor` `q4-phone` `q5d-door` `exit-phone`이고, `q1a-box` `q4a-lock` `go-out` `exit-door` `exit-reflection`은 대본에서 뺐지만 그림은 남아 있다.
@@ -102,7 +102,7 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
   - 파일이 없으면 빈 화면 두 장으로 같은 넘김을 흉내 낸다. 개발 서버에서는 id·설명이 글자로 뜬다
   - 그림은 화면을 꽉 채우도록 잘린다(모바일 세로 / PC 16:9). 중요한 동작은 가운데 세로 띠 안에 둔다
   - 가이드 렌더는 `3d/cuts.py` (`3d/README.md` 참고)
-- 휴대폰 화면은 붙어 있다(`src/view/PhoneScreen.tsx`). 매장 화면·컷씬·CCTV 모달 위, 시각과 대사창 사이에 세로 휴대폰 틀을 띄운다. 그림은 `src/assets/photos/`에 `media.ts` `PHOTOS`의 id 이름(`q4-photo.webp`, .png .jpg .avif .gif도 됨)으로 넣으면 코드 수정 없이 붙는다. **이 폴더는 아직 없다**(그림 0장).
+- 휴대폰 화면은 붙어 있다(`src/view/PhoneScreen.tsx`). 매장 화면·컷씬·CCTV 모달 위, 시각과 대사창 사이에 세로 휴대폰 틀을 띄운다. 그림은 `src/assets/photos/`에 `media.ts` `PHOTOS`의 id 이름(`q4-photo.webp`, .png .jpg .avif .gif도 됨)으로 넣으면 코드 수정 없이 붙는다. 지금 8장 모두 있다(720×1280 JPG).
   - 언제까지 보이는지는 `cut`과 같다: `hold`줄(기본 1, `"scene"`이면 장면 끝까지). 다른 `photo`가 나오면 바뀌고, `{ photo: null }`이면 닫히고, 장면이 바뀌면 닫힌다. 대본에서는 사진을 들여다보는 줄까지만 `hold`로 잡았다(2~5줄)
   - 영상(`-video`)도 지금은 그림 한 장이다. 움직임이 필요하면 움직이는 GIF·WebP로 넣는다
   - 그림은 화면 안에 잘리지 않게(contain) 맞춘다. 파일이 없으면 어두운 빈 화면이고, 개발 서버에서는 id·설명이 글자로 뜬다
@@ -145,8 +145,9 @@ src/
   door.ts               출입문 큐: 문 소리 + 문 너머 바깥 빗소리 크로스페이드
   assets/store/         매장 파노라마 pano.webp, 바꿔 끼우는 배경 pano_<id>.webp, 매장 밖 outside.webp
   assets/cuts/          컷씬 그림 (id 이름)
+  assets/cctv/          CCTV 장면 그림 (SHOTS id 이름)
   assets/fx/            매장 화면 위 연출 그림 (id 이름, 파노라마와 같은 구도의 투명 그림. 아직 없음)
-  assets/photos/        휴대폰 화면 그림 (id 이름, 아직 없음)
+  assets/photos/        휴대폰 화면 그림 (id 이름)
   styles.css            팔레트(MOOD.md), 세로·가로 레이아웃
 public/soundTrack/      배경음·효과음·출입문 소리 파일
 scripts/coverage.ts     선택 조합 전수 검사
