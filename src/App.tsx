@@ -634,9 +634,10 @@ function Play({
             </div>
             {node.question!.prompt && <p className="prompt">{node.question!.prompt}</p>}
             <div className="choices">
-              {node.question!.choices.map((c) => (
+              {/* 표시 번호는 누르는 숫자키(1~4)와 같다. 대본의 A~D 키는 점수·분기에만 쓴다 */}
+              {node.question!.choices.map((c, i) => (
                 <button key={c.key} onClick={() => choose(c)}>
-                  <span className="key">{c.key}</span>
+                  <span className="key">{i + 1}</span>
                   {c.label}
                 </button>
               ))}
