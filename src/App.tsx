@@ -40,7 +40,8 @@ import { Cutscene, preloadCuts } from "./view/Cutscene";
 import { PhoneScreen, preloadPhotos } from "./view/PhoneScreen";
 import { MemoSheet } from "./view/MemoSheet";
 import { preloadImage } from "./view/preloadImage";
-import outsideArt from "./assets/store/outside.webp";
+import outsideClosedArt from "./assets/store/outside_doorClosed.webp";
+import outsideOpenArt from "./assets/store/outside_doorOpen.webp";
 import { PanoramaView, fxArt, preloadBackdrops, preloadDoorArt, preloadFx } from "./view/PanoramaView";
 import { stopAllAudio } from "./audio";
 import { setAmbience, stopAmbience } from "./amb";
@@ -172,6 +173,7 @@ export function App() {
           onMemo={(fn) => setOnMemo(() => fn)}
           onDoor={setDoor}
           onDoorPeek={peekDoor}
+          doorShown={doorOpen || doorPeek > 0}
           onFinish={finish}
         />
       )}
@@ -244,6 +246,7 @@ function Play({
   onMemo,
   onDoor,
   onDoorPeek,
+  doorShown,
   onFinish,
 }: {
   panoramaReady: boolean;
@@ -259,6 +262,8 @@ function Play({
   onDoor: (open: boolean, until?: Promise<unknown>) => void;
   /** doorView 큐: until이 풀릴 때까지 자동문을 열린 그림으로. null이면 모두 닫는다 */
   onDoorPeek: (until: Promise<unknown> | null) => void;
+  /** 자동문이 열린 그림으로 보이는지 (door·doorView 큐). 매장 밖 그림도 이걸 따른다 */
+  doorShown: boolean;
   onFinish: (s: GameState) => void;
 }) {
   const [game, setGame] = useState(() => newGame(START));
@@ -390,7 +395,8 @@ function Play({
       preloadShots();
       preloadCuts();
       preloadPhotos();
-      preloadImage(outsideArt, "low");
+      preloadImage(outsideClosedArt, "low");
+      preloadImage(outsideOpenArt, "low");
       preloadBackdrops();
       preloadFx();
     };
@@ -571,7 +577,13 @@ function Play({
   return (
     <>
       {/* 매장 밖: 길 건너에서 돌아본 매장 그림 한 장으로 매장 안 파노라마를 덮는다 (시선 돌리기 없음) */}
-      {place === "outside" && <img className="outside-bg" src={outsideArt} alt="" draggable={false} />}
+      {/* 자동문 열림 그림 위에 닫힘 그림을 겹쳐 두고, 매장 안 문 그림과 같은 문 상태(door·doorView 큐)를 따라 디졸브로 바꾼다 */}
+      {place === "outside" && (
+        <div className="outside-bg">
+          <img src={outsideOpenArt} alt="" draggable={false} />
+          <img className={`shut${doorShown ? "" : " on"}`} src={outsideClosedArt} alt="" draggable={false} />
+        </div>
+      )}
       {cut && <Cutscene key={`${node.id}:${cut.at}`} id={cut.id} frame={cut.frame} chained={cutChained} />}
       {/* CCTV 모달: 다음 cctv 큐로 화면만 바뀔 때는 그대로 두고(다시 마운트하지 않음) 바뀐 칸만 바뀐다 */}
       {cctvShown.mounted && <div className={`cctv-dim${cctvShown.closing ? " closing" : ""}`} />}
@@ -634,9 +646,10 @@ function Play({
             </div>
             {node.question!.prompt && <p className="prompt">{node.question!.prompt}</p>}
             <div className="choices">
-              {node.question!.choices.map((c) => (
+              {/* 표시 번호는 누르는 숫자키(1~4)와 같다. 대본의 A~D 키는 점수·분기에만 쓴다 */}
+              {node.question!.choices.map((c, i) => (
                 <button key={c.key} onClick={() => choose(c)}>
-                  <span className="key">{c.key}</span>
+                  <span className="key">{i + 1}</span>
                   {c.label}
                 </button>
               ))}

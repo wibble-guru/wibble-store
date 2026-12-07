@@ -352,7 +352,9 @@ export type Speaker = keyof typeof SPEAKERS;
  *   문 소리는 열 때만 낸다. 닫힐 때 문 소리가 필요하면 { sfx: "door-close" }를 따로 둔다.
  *   매장 화면의 자동문 그림도 같이 바뀐다: open이면 문이 열린 그림(src/assets/store/props/door-open.webp)을 겹치고
  *   close면 걷는다(짧은 디졸브). close는 같은 줄의 문 소리(DOOR_SFX, 파일 있는 것. 보통 door-close)가 끝나기 DOOR_CLOSE_LEAD(0.7)초 전에 걷고,
- *   그 줄에 문 소리가 없으면 바로 걷는다. 열린 채로 장면이 바뀌어도 그대로, 진행이 끝나면 닫힌 그림으로 돌아온다
+ *   그 줄에 문 소리가 없으면 바로 걷는다. 열린 채로 장면이 바뀌어도 그대로, 진행이 끝나면 닫힌 그림으로 돌아온다.
+ *   매장 밖 장면의 그림(outside_doorClosed / outside_doorOpen.webp)도 door·doorView 큐를 똑같이 따른다.
+ *   문이 닫히려다 다시 열리는 대목은 { door: "close" } + { sfx: "door-close-dry" } 다음 줄에 { door: "open" }
  * - doorView: "open": 소리 없이 매장 화면의 자동문만 열린 그림으로 보여 준다. 손님이 드나드는 줄(차임·문 소리가 나는 줄)에 둔다.
  *   그 줄의 문 소리(DOOR_SFX, 파일 있는 것)가 끝나기 DOOR_CLOSE_LEAD(0.7)초 전에 닫힌다. 한 트랙에 열림 → 닫힘이 다 든 door-open이면 트랙 끝 기준.
  *   대사를 넘겨도, 장면이 바뀌어도 소리가 끝날 때까지는 열려 있다. 그 줄에 문 소리가 없으면 다음 줄로 넘어갈 때 닫힌다.
