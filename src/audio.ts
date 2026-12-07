@@ -65,17 +65,25 @@ export function refreshChannelMode() {
 
 const buffers = new Map<string, Promise<AudioBuffer>>();
 
-/** public/soundTrack/ 안의 파일을 불러와 디코딩한다. 같은 파일은 한 번만 받는다 */
-export function loadBuffer(file: string): Promise<AudioBuffer> {
+const losslessAudio = import.meta.glob<string>("./assets/sound/*.flac", { eager: true, import: "default", query: "?url" });
+let supportsFlac: boolean | undefined;
+
+async function decodeAudio(url: string, priority: RequestPriority): Promise<AudioBuffer> {
+  const res = await fetch(url, { priority });
+  if (!res.ok) throw new Error(`${url} ${res.status}`);
+  const data = await res.arrayBuffer();
+  return audioContext().decodeAudioData(data);
+}
+
+/** 같은 PCM의 FLAC을 먼저 받는다. 지원하지 않거나 디코딩에 실패하면 기존 파일을 사용한다 */
+export function loadBuffer(file: string, priority: RequestPriority = "auto"): Promise<AudioBuffer> {
   let p = buffers.get(file);
   if (!p) {
     const url = `${import.meta.env.BASE_URL}soundTrack/${encodeURIComponent(file)}`;
-    p = fetch(url)
-      .then((res) => {
-        if (!res.ok) throw new Error(`${url} ${res.status}`);
-        return res.arrayBuffer();
-      })
-      .then((data) => audioContext().decodeAudioData(data));
+    const compressed = file.endsWith(".wav") ? losslessAudio[`./assets/sound/${file.slice(0, -4)}.flac`] : undefined;
+    p = compressed && (supportsFlac ??= new Audio().canPlayType("audio/flac") !== "")
+      ? decodeAudio(compressed, priority).catch(() => decodeAudio(url, priority))
+      : decodeAudio(url, priority);
     p.catch(() => buffers.delete(file));
     buffers.set(file, p);
   }
