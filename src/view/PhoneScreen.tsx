@@ -1,6 +1,7 @@
 import { PHOTOS, type PhoneDevice, type PhotoId } from "../game/media";
 import s8Url from "../assets/phone/galaxy-s8.png";
 import iphone6Url from "../assets/phone/iphone-6.png";
+import { preloadImage } from "./preloadImage";
 
 /**
  * 휴대폰 화면: 매장 화면(컷씬·CCTV 모달 위)에 휴대폰을 띄우고 그 화면에 사진·영상을 보여 준다 (photo 큐).
@@ -64,8 +65,8 @@ const frameOf = (id: PhotoId): Frame => {
 
 /** 휴대폰 화면 그림(과 휴대폰 틀 둘 다)을 미리 받아 둔다 */
 export function preloadPhotos() {
-  for (const f of Object.values(FRAMES)) new Image().src = f.src;
-  for (const url of Object.values(ART)) if (url) new Image().src = url;
+  for (const frame of Object.values(FRAMES)) preloadImage(frame.src, "low");
+  for (const url of Object.values(ART)) preloadImage(url, "low");
 }
 
 export function PhoneScreen({ id }: { id: PhotoId }) {

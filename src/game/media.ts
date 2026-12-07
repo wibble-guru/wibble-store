@@ -350,7 +350,7 @@ export type Speaker = keyof typeof SPEAKERS;
  * - door: 출입문이 열리고 닫힌다. 문 소리와 문 너머 바깥 빗소리를 크로스페이드로 묶어 낸다 (src/door.ts).
  *   open 하면 빗소리가 장면이 바뀌어도 계속 이어지다가 close 때 잦아든다. close가 없으면 진행이 끝날 때까지.
  *   문 소리는 열 때만 낸다. 닫힐 때 문 소리가 필요하면 { sfx: "door-close" }를 따로 둔다.
- *   매장 화면의 자동문 그림도 같이 바뀐다: open이면 문이 열린 그림(src/assets/store/props/door-open.png)을 겹치고
+ *   매장 화면의 자동문 그림도 같이 바뀐다: open이면 문이 열린 그림(src/assets/store/props/door-open.webp)을 겹치고
  *   close면 걷는다(짧은 디졸브). close는 같은 줄의 문 소리(DOOR_SFX, 파일 있는 것. 보통 door-close)가 끝나기 DOOR_CLOSE_LEAD(0.7)초 전에 걷고,
  *   그 줄에 문 소리가 없으면 바로 걷는다. 열린 채로 장면이 바뀌어도 그대로, 진행이 끝나면 닫힌 그림으로 돌아온다
  * - doorView: "open": 소리 없이 매장 화면의 자동문만 열린 그림으로 보여 준다. 손님이 드나드는 줄(차임·문 소리가 나는 줄)에 둔다.

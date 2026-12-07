@@ -4,7 +4,7 @@
  * Web Audio(audio.ts)로 틀어서 결과를 보낼 때 stopAllAudio()로 함께 정리된다.
  */
 import { audioContext, loadBuffer, playBuffer, soundEpoch } from "./audio";
-import { SFX, type SfxId } from "./game/media";
+import { SFX, type Cue, type SfxId } from "./game/media";
 import { busFor, movingSource, type Side } from "./spatial";
 
 const VOLUME = 1;
@@ -46,12 +46,20 @@ export type Walk = { from: number; to: number; onStep?: (deg: number) => void };
 /** 파일이 채워진 효과음인지 (없으면 playSfx는 소리 없이 바로 풀린다) */
 export const hasSfxFile = (id: SfxId) => !!entry(id).file;
 
-/** 파일이 있는 효과음을 미리 받아 둔다 (첫 재생이 늦지 않게) */
-export function preloadSfx() {
-  for (const id of Object.keys(SFX) as SfxId[]) {
+/** 첫 장면과 타이밍에 민감한 음원을 예열하고, 나머지를 예열하는 함수를 돌려준다 */
+export function preloadSfx(firstScene: readonly Cue[], synced: ReadonlySet<SfxId>) {
+  const requested = new Set<string>();
+  const preload = (id: SfxId, priority: RequestPriority) => {
     const { file } = entry(id);
-    if (file) loadBuffer(file).catch((err) => console.warn(`[sfx] ${file}을(를) 불러오지 못했습니다`, err));
-  }
+    if (!file || requested.has(file)) return;
+    requested.add(file);
+    loadBuffer(file, priority).catch((err) => console.warn(`[sfx] ${file}을(를) 불러오지 못했습니다`, err));
+  };
+  for (const cue of firstScene) if ("sfx" in cue) preload(cue.sfx, "high");
+  for (const id of synced) preload(id, "auto");
+  return () => {
+    for (const id of Object.keys(SFX) as SfxId[]) preload(id, "low");
+  };
 }
 
 /**

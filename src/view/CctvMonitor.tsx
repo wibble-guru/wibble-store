@@ -4,6 +4,7 @@ import pano from "../assets/store/pano.webp";
 import { PANO } from "./projection";
 import { setCctvAmbience } from "../amb";
 import { playSfx } from "../sfx";
+import { preloadImage } from "./preloadImage";
 
 /**
  * CCTV 모달: 모니터 하나에 4분할(시안 순서 CAM1 CAM2 / CAM5 CAM4).
@@ -52,9 +53,13 @@ for (const [path, url] of Object.entries(idleFiles)) {
   else if (import.meta.env.DEV) console.warn(`[CCTV] ${path}: media.ts CAMS에 없는 카메라라서 쓰지 않습니다`);
 }
 
-/** CCTV 장면 그림·대기 화면을 미리 받아 둔다 */
+/** 첫 장면부터 열 수 있는 CCTV의 실시간 대기 화면 */
+export function preloadIdleCctv() {
+  for (const url of Object.values(IDLE)) preloadImage(url, "high");
+}
+
 export function preloadShots() {
-  for (const url of [...Object.values(ART), ...Object.values(IDLE)]) if (url) new Image().src = url;
+  for (const url of Object.values(ART)) preloadImage(url, "low");
 }
 
 /** 파노라마에서 각 카메라가 비추는 곳: 가운데 각도(도), 세로 위치(0=위 1=아래), 화각(도). 대기 화면 그림이 없을 때만 쓴다 */

@@ -1,12 +1,15 @@
 import type { TargetedPointerEvent } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { preloadImage } from "./preloadImage";
 import panoUrl from "../assets/store/pano.webp";
 import { BACKDROPS, FX, type BackdropId, type FxId } from "../game/media";
 import propsUrl from "../assets/store/props/memo.png";
-import doorOpenUrl from "../assets/store/props/door-open.png";
+import doorOpenUrl from "../assets/store/props/door-open.webp";
 import { FRAG, MEMO, MONITOR, PANO, PANO_PX, STOPS, VERT, geometry, panoRectOnScreen, screenToPano } from "./projection";
 
 type Props = {
+  /** 첫 배경을 그렸거나 이미지 요청이 완료되어 후반 자산을 예열할 수 있다 */
+  onFirstFrame?: () => void;
   /** 바꿔 끼울 매장 배경 (media.ts BACKDROPS). 없으면 기본 배경. 바뀌면 새 그림을 다 받은 뒤 DISSOLVE_MS 동안 겹쳐 넘어간다 */
   backdrop?: BackdropId | null;
   /** 배경 위에 얹을 연출 (media.ts FX). 바뀌면 배경과 같이 겹쳐 넘어간다 */
@@ -24,7 +27,7 @@ type Props = {
   onMonitor?: () => void;
   /** 계산대 오른쪽 근무 일지 위 수칙 용지를 눌렀을 때 (projection.ts MEMO). 모니터와 같은 규칙, 버튼은 「근무 수칙 보기」 */
   onMemo?: () => void;
-  /** 자동문이 열려 있음 (door 큐). 문 자리에 열린 문 그림(props/door-open.png)을 겹치고, 바뀔 때 DISSOLVE_MS 동안 겹쳐 넘어간다 */
+  /** 자동문이 열려 있음 (door 큐). 문 자리에 열린 문 그림(props/door-open.webp)을 겹치고, 바뀔 때 DISSOLVE_MS 동안 겹쳐 넘어간다 */
   doorOpen?: boolean;
 };
 
@@ -58,7 +61,7 @@ if (import.meta.env.DEV)
 
 /** 배경이 바뀔 때 늦게 뜨지 않도록 미리 받아 둔다 */
 export function preloadBackdrops() {
-  for (const url of Object.values(backdrops)) new Image().src = url;
+  for (const url of Object.values(backdrops)) preloadImage(url, "low");
 }
 
 /**
@@ -76,9 +79,13 @@ for (const [path, url] of Object.entries(fxFiles)) {
 export const fxArt = (id: FxId) => FX_ART[id];
 const FX_ORDER = Object.keys(FX) as FxId[];
 
-/** 연출이 늦게 뜨지 않도록 미리 받아 둔다 (열린 문 그림도) */
+export function preloadDoorArt() {
+  preloadImage(doorOpenUrl, "high");
+}
+
+/** 후반 연출이 늦게 뜨지 않도록 미리 받아 둔다 */
 export function preloadFx() {
-  for (const url of [...Object.values(FX_ART), doorOpenUrl]) new Image().src = url;
+  for (const url of Object.values(FX_ART)) preloadImage(url, "low");
 }
 
 /** 그림 하나 받기. 실패하면 null */
@@ -117,7 +124,7 @@ const inRect = (r: { x0: number; x1: number; y0: number; y1: number }, x: number
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** 계산대 뒤에서 본 매장. 원통형 파노라마를 원근 보정해서 그린다 */
-export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonitor, onMemo, doorOpen }: Props) {
+export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, onYaw, onMonitor, onMemo, doorOpen }: Props) {
   const src = (backdrop && backdropUrl(backdrop)) || panoUrl;
   // 소품, 열린 문, 그 위에 그림이 있는 연출만 FX 목록 순서대로 (뒤에 있는 것이 위)
   const layers = [
@@ -128,6 +135,7 @@ export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonit
   const layerKey = layers.join(" ");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const glRef = useRef<GL | null>(null);
+  const firstFrameReported = useRef(false);
   const yawRef = useRef(lookDeg * DEG);
   const animRef = useRef(0);
   const dragRef = useRef<{ x: number; y: number; yaw: number; moved: number } | null>(null);
@@ -320,13 +328,23 @@ export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonit
   // 처음 그림은 바로 그린다
   useEffect(() => {
     const g = glRef.current;
-    if (!g) return;
+    if (!g && (!fallback || firstFrameReported.current)) return;
     let alive = true;
     let raf = 0;
     let fading = false;
     const urls = layerKey ? layerKey.split(" ") : [];
+    const reportFirstFrame = () => {
+      if (firstFrameReported.current) return;
+      firstFrameReported.current = true;
+      onFirstFrame?.();
+    };
     void Promise.all([loadImage(src), ...urls.map(loadImage)]).then(([base, ...over]) => {
-      if (!alive || !base) return;
+      if (!alive) return;
+      // WebGL 대체 화면과 이미지 오류도 예열을 이어갈 수 있게 알린다.
+      if (!g || !base) {
+        reportFirstFrame();
+        return;
+      }
       const { gl } = g;
       const first = !g.ready;
       const next = first ? g.cur : ((1 - g.cur) as 0 | 1);
@@ -342,6 +360,7 @@ export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonit
         g.mix = 0;
         draw();
         updateEdges();
+        reportFirstFrame();
         return;
       }
       fading = true;
@@ -362,14 +381,14 @@ export function PanoramaView({ backdrop, fx, lookDeg, panini = 0, onYaw, onMonit
       alive = false;
       cancelAnimationFrame(raf);
       // 넘어가는 중에 또 바뀌면 지금 넘어가던 그림으로 바로 마치고 다음 그림을 받는다
-      if (fading) {
+      if (g && fading) {
         g.cur = (1 - g.cur) as 0 | 1;
         g.mix = 0;
         draw();
       }
     };
     // draw·updateEdges 는 panini 가 바뀌지 않는 한 같은 함수다
-  }, [src, layerKey]);
+  }, [src, layerKey, fallback]);
 
   // 크기 맞추기
   useEffect(() => {
