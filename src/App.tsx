@@ -1,5 +1,5 @@
 import { WibbleDevBadge, WibbleGate, useWibbleHost } from "@wibble-guru/boilerplate";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   SPOTS,
   applyChoice,
@@ -35,12 +35,14 @@ import {
   type Speaker,
 } from "./game/media";
 import { NODES, START, TYPES } from "./game/script";
-import { CctvMonitor, preloadShots } from "./view/CctvMonitor";
+import { CctvMonitor, preloadIdleCctv, preloadShots } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
 import { PhoneScreen, preloadPhotos } from "./view/PhoneScreen";
 import { MemoSheet } from "./view/MemoSheet";
-import outsideArt from "./assets/store/outside.webp";
-import { PanoramaView, fxArt, preloadBackdrops, preloadFx } from "./view/PanoramaView";
+import { preloadImage } from "./view/preloadImage";
+import outsideClosedArt from "./assets/store/outside_doorClosed.webp";
+import outsideOpenArt from "./assets/store/outside_doorOpen.webp";
+import { PanoramaView, fxArt, preloadBackdrops, preloadDoorArt, preloadFx } from "./view/PanoramaView";
 import { stopAllAudio } from "./audio";
 import { setAmbience, stopAmbience } from "./amb";
 import { setListenerYaw, setSpatialCentered } from "./spatial";
@@ -65,6 +67,11 @@ export function App() {
   const [look, setLook] = useState<number>(SPOTS.counter);
   // 장면이 바꿔 끼운 매장 배경 (pano 큐). null = 기본 배경
   const [backdrop, setBackdrop] = useState<BackdropId | null>(null);
+  const [panoramaReady, setPanoramaReady] = useState(false);
+  useLayoutEffect(() => {
+    // 연결 차단 화면에서 기존 캔버스가 제거되므로 늦게 연결되면 새 그림을 기다린다.
+    if (status === "blocked") setPanoramaReady(false);
+  }, [status]);
   // 매장 화면 위에 떠 있는 연출 (fx 큐)
   const [fx, setFx] = useState<readonly FxId[]>([]);
   // 매장 화면의 CCTV 모니터를 눌렀을 때 (Play가 모달을 켤 수 있을 때만 넣어 준다)
@@ -126,7 +133,16 @@ export function App() {
 
   return (
     <main className="game">
-      <PanoramaView backdrop={backdrop} fx={fx} lookDeg={look} onYaw={setListenerYaw} onMonitor={onMonitor ?? undefined} onMemo={onMemo ?? undefined} doorOpen={doorOpen || doorPeek > 0} />
+      <PanoramaView
+        onFirstFrame={() => setPanoramaReady(true)}
+        backdrop={backdrop}
+        fx={fx}
+        lookDeg={look}
+        onYaw={setListenerYaw}
+        onMonitor={onMonitor ?? undefined}
+        onMemo={onMemo ?? undefined}
+        doorOpen={doorOpen || doorPeek > 0}
+      />
 
       {status === "connecting" && (
         <div className="overlay">
@@ -148,7 +164,18 @@ export function App() {
       )}
 
       {phase.kind === "play" && (
-        <Play onLook={setLook} onBackdrop={setBackdrop} onFx={setFx} onMonitor={(fn) => setOnMonitor(() => fn)} onMemo={(fn) => setOnMemo(() => fn)} onDoor={setDoor} onDoorPeek={peekDoor} onFinish={finish} />
+        <Play
+          panoramaReady={panoramaReady}
+          onLook={setLook}
+          onBackdrop={setBackdrop}
+          onFx={setFx}
+          onMonitor={(fn) => setOnMonitor(() => fn)}
+          onMemo={(fn) => setOnMemo(() => fn)}
+          onDoor={setDoor}
+          onDoorPeek={peekDoor}
+          doorShown={doorOpen || doorPeek > 0}
+          onFinish={finish}
+        />
       )}
 
       {phase.kind === "result" && (
@@ -184,6 +211,9 @@ export function App() {
   );
 }
 
+/** 첫 그림 요청이 오래 걸려도 후반 자산 예열을 시작한다 */
+const PRELOAD_WAIT_MS = 8_000;
+
 /** pano 큐의 afterSfx: 효과음이 끝나고 배경을 바꾸기까지 */
 const BACKDROP_AFTER_SFX_MS = 100;
 /** CCTV 모달 닫힘 페이드아웃 (styles.css .cctv.closing 과 맞춘다) */
@@ -208,6 +238,7 @@ function usePresence(open: boolean, ms: number) {
 
 /** 장면 진행: 대사를 한 줄씩 넘기고, 끝나면 선택지 또는 다음 장면 */
 function Play({
+  panoramaReady,
   onLook,
   onBackdrop,
   onFx,
@@ -215,8 +246,10 @@ function Play({
   onMemo,
   onDoor,
   onDoorPeek,
+  doorShown,
   onFinish,
 }: {
+  panoramaReady: boolean;
   onLook: (deg: number) => void;
   onBackdrop: (id: BackdropId | null) => void;
   onFx: (ids: readonly FxId[]) => void;
@@ -229,6 +262,8 @@ function Play({
   onDoor: (open: boolean, until?: Promise<unknown>) => void;
   /** doorView 큐: until이 풀릴 때까지 자동문을 열린 그림으로. null이면 모두 닫는다 */
   onDoorPeek: (until: Promise<unknown> | null) => void;
+  /** 자동문이 열린 그림으로 보이는지 (door·doorView 큐). 매장 밖 그림도 이걸 따른다 */
+  doorShown: boolean;
   onFinish: (s: GameState) => void;
 }) {
   const [game, setGame] = useState(() => newGame(START));
@@ -336,13 +371,52 @@ function Play({
   }, [beats, lineIdx, soundDone, node.id]);
   useEffect(() => onBackdrop(backdrop), [backdrop]);
   useEffect(() => () => onBackdrop(null), []);
-  useEffect(preloadCuts, []);
-  useEffect(preloadShots, []);
-  useEffect(preloadPhotos, []);
-  useEffect(() => void (new Image().src = outsideArt), []);
-  useEffect(preloadBackdrops, []);
-  useEffect(preloadFx, []);
-  useEffect(preloadSfx, []);
+  const preloadLater = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    // 대사·배경·자동문·컷 전환과 맞춰야 하는 효과음은 기존 우선순위로 받는다.
+    const synced = new Set(DOOR_SFX);
+    for (const cut of Object.values(CUTS)) {
+      if ("swapSfx" in cut && cut.swapSfx) synced.add(cut.swapSfx);
+    }
+    for (const scene of Object.values(NODES)) {
+      for (const cue of scene.intro?.cues ?? []) if ("sfx" in cue) synced.add(cue.sfx);
+      for (const { cues } of resolveLines(scene.lines, "all")) {
+        const hasSyncedVisual = cues.some((cue) => "cut" in cue || ("pano" in cue && cue.afterSfx));
+        for (const cue of cues) {
+          if ("sfx" in cue && (cue.wait || hasSyncedVisual)) synced.add(cue.sfx);
+        }
+      }
+    }
+    const preloadLaterSfx = preloadSfx([...(node.intro?.cues ?? []), ...beats.flatMap((beat) => beat.cues)], synced);
+    preloadDoorArt();
+    preloadIdleCctv();
+    preloadLater.current = () => {
+      preloadLaterSfx();
+      preloadShots();
+      preloadCuts();
+      preloadPhotos();
+      preloadImage(outsideClosedArt, "low");
+      preloadImage(outsideOpenArt, "low");
+      preloadBackdrops();
+      preloadFx();
+    };
+    return () => {
+      preloadLater.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    const start = () => {
+      const preload = preloadLater.current;
+      preloadLater.current = null;
+      preload?.();
+    };
+    if (panoramaReady) {
+      start();
+      return;
+    }
+    const timer = window.setTimeout(start, PRELOAD_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [panoramaReady]);
   // 출입문 소리를 미리 받고, 진행이 끝나면(결과·다시 하기) 남은 바깥 빗소리를 끈다
   useEffect(() => {
     preloadDoor();
@@ -503,7 +577,13 @@ function Play({
   return (
     <>
       {/* 매장 밖: 길 건너에서 돌아본 매장 그림 한 장으로 매장 안 파노라마를 덮는다 (시선 돌리기 없음) */}
-      {place === "outside" && <img className="outside-bg" src={outsideArt} alt="" draggable={false} />}
+      {/* 자동문 열림 그림 위에 닫힘 그림을 겹쳐 두고, 매장 안 문 그림과 같은 문 상태(door·doorView 큐)를 따라 디졸브로 바꾼다 */}
+      {place === "outside" && (
+        <div className="outside-bg">
+          <img src={outsideOpenArt} alt="" draggable={false} />
+          <img className={`shut${doorShown ? "" : " on"}`} src={outsideClosedArt} alt="" draggable={false} />
+        </div>
+      )}
       {cut && <Cutscene key={`${node.id}:${cut.at}`} id={cut.id} frame={cut.frame} chained={cutChained} />}
       {/* CCTV 모달: 다음 cctv 큐로 화면만 바뀔 때는 그대로 두고(다시 마운트하지 않음) 바뀐 칸만 바뀐다 */}
       {cctvShown.mounted && <div className={`cctv-dim${cctvShown.closing ? " closing" : ""}`} />}
@@ -551,7 +631,7 @@ function Play({
         {!asking ? (
           <button className="lines" onClick={advance} aria-label="다음">
             {shown.map((b, i) => (
-              <Line key={`${node.id}-${shownFrom + i}`} text={b.text} who={speakerOf(b)} current={i === shown.length - 1} />
+              <Line key={`${node.id}-${shownFrom + i}`} text={b.text} who={speakerOf(b)} ink={inkOf(b)} current={i === shown.length - 1} />
             ))}
             {!waiting && (
               <span className="more" aria-hidden="true">
@@ -562,13 +642,14 @@ function Play({
         ) : (
           <div className="question">
             <div className="lines static">
-              <Line text={lines[lines.length - 1]} who={speakerOf(beats[beats.length - 1])} current={false} />
+              <Line text={lines[lines.length - 1]} who={speakerOf(beats[beats.length - 1])} ink={inkOf(beats[beats.length - 1])} current={false} />
             </div>
             {node.question!.prompt && <p className="prompt">{node.question!.prompt}</p>}
             <div className="choices">
-              {node.question!.choices.map((c) => (
+              {/* 표시 번호는 누르는 숫자키(1~4)와 같다. 대본의 A~D 키는 점수·분기에만 쓴다 */}
+              {node.question!.choices.map((c, i) => (
                 <button key={c.key} onClick={() => choose(c)}>
-                  <span className="key">{c.key}</span>
+                  <span className="key">{i + 1}</span>
                   {c.label}
                 </button>
               ))}
@@ -719,8 +800,14 @@ function speakerOf(beat: Beat | undefined): Speaker | undefined {
   return undefined;
 }
 
+/** 이 대사의 손글씨 색 (ink 큐) */
+function inkOf(beat: Beat | undefined): "red" | undefined {
+  for (const c of beat?.cues ?? []) if ("ink" in c) return c.ink;
+  return undefined;
+}
+
 /** "[점장님]\n..." 처럼 대괄호로 시작하는 줄은 메시지 카드로. who 가 있으면 이름표를 붙인다 */
-function Line({ text, who, current }: { text: string; who?: Speaker; current: boolean }) {
+function Line({ text, who, ink, current }: { text: string; who?: Speaker; ink?: "red"; current: boolean }) {
   const m = /^\[([^\]]+)\]\n?([\s\S]*)$/.exec(text);
   if (m) {
     return (
@@ -731,7 +818,7 @@ function Line({ text, who, current }: { text: string; who?: Speaker; current: bo
     );
   }
   return (
-    <span className={`line${current ? " current" : ""}`}>
+    <span className={`line${current ? " current" : ""}${ink ? ` ink-${ink}` : ""}`}>
       {who && <span className={`speaker speaker-${who}`}>{SPEAKERS[who]}</span>}
       {text}
     </span>

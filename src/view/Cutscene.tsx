@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { CUTS, type CutId, type SfxId } from "../game/media";
 import { playSfx } from "../sfx";
+import { preloadImage } from "./preloadImage";
 
 /**
  * 컷씬: 매장 화면을 덮는 1인칭 동작 그림. 대사창·시각은 그 위에 그대로 남는다.
@@ -44,7 +45,7 @@ const framesOf = (id: CutId) => (ART[id] ?? []).filter(Boolean);
 
 /** 컷씬이 처음 뜰 때 그림이 늦게 뜨지 않도록 미리 받아 둔다 */
 export function preloadCuts() {
-  for (const urls of Object.values(ART)) for (const url of urls ?? []) if (url) new Image().src = url;
+  for (const urls of Object.values(ART)) for (const url of urls ?? []) preloadImage(url, "low");
 }
 
 /**

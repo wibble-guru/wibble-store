@@ -347,12 +347,15 @@ export type Speaker = keyof typeof SPEAKERS;
  *     이렇게 펼친 것은 다음 memo 큐·장면 전환에서 풀린다
  *   · CCTV·수칙·휴대폰 화면 중 하나가 떠 있거나 컷씬이 덮고 있으면 모니터·근무 일지를 누를 수 없다
  * - who: 바로 다음 대사를 말하는 사람. 대사창에 이름표로 붙는다
+ * - ink: 바로 다음 대사를 손글씨 색으로 보여 준다 (red = 빨간 볼펜)
  * - door: 출입문이 열리고 닫힌다. 문 소리와 문 너머 바깥 빗소리를 크로스페이드로 묶어 낸다 (src/door.ts).
  *   open 하면 빗소리가 장면이 바뀌어도 계속 이어지다가 close 때 잦아든다. close가 없으면 진행이 끝날 때까지.
  *   문 소리는 열 때만 낸다. 닫힐 때 문 소리가 필요하면 { sfx: "door-close" }를 따로 둔다.
- *   매장 화면의 자동문 그림도 같이 바뀐다: open이면 문이 열린 그림(src/assets/store/props/door-open.png)을 겹치고
+ *   매장 화면의 자동문 그림도 같이 바뀐다: open이면 문이 열린 그림(src/assets/store/props/door-open.webp)을 겹치고
  *   close면 걷는다(짧은 디졸브). close는 같은 줄의 문 소리(DOOR_SFX, 파일 있는 것. 보통 door-close)가 끝나기 DOOR_CLOSE_LEAD(0.7)초 전에 걷고,
- *   그 줄에 문 소리가 없으면 바로 걷는다. 열린 채로 장면이 바뀌어도 그대로, 진행이 끝나면 닫힌 그림으로 돌아온다
+ *   그 줄에 문 소리가 없으면 바로 걷는다. 열린 채로 장면이 바뀌어도 그대로, 진행이 끝나면 닫힌 그림으로 돌아온다.
+ *   매장 밖 장면의 그림(outside_doorClosed / outside_doorOpen.webp)도 door·doorView 큐를 똑같이 따른다.
+ *   문이 닫히려다 다시 열리는 대목은 { door: "close" } + { sfx: "door-close-dry" } 다음 줄에 { door: "open" }
  * - doorView: "open": 소리 없이 매장 화면의 자동문만 열린 그림으로 보여 준다. 손님이 드나드는 줄(차임·문 소리가 나는 줄)에 둔다.
  *   그 줄의 문 소리(DOOR_SFX, 파일 있는 것)가 끝나기 DOOR_CLOSE_LEAD(0.7)초 전에 닫힌다. 한 트랙에 열림 → 닫힘이 다 든 door-open이면 트랙 끝 기준.
  *   대사를 넘겨도, 장면이 바뀌어도 소리가 끝날 때까지는 열려 있다. 그 줄에 문 소리가 없으면 다음 줄로 넘어갈 때 닫힌다.
@@ -380,6 +383,7 @@ export type Cue =
   | { photo: PhotoId | null; hold?: number | "scene" }
   | { memo: boolean }
   | { who: Speaker }
+  | { ink: "red" }
   | { door: "open" | "close" }
   | { doorView: "open" }
   | { clock: string }
