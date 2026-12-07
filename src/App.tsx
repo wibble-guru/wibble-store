@@ -732,7 +732,7 @@ function Line({ text, who, current }: { text: string; who?: Speaker; current: bo
   }
   return (
     <span className={`line${current ? " current" : ""}`}>
-      {who && <span className="speaker">{SPEAKERS[who]}</span>}
+      {who && <span className={`speaker speaker-${who}`}>{SPEAKERS[who]}</span>}
       {text}
     </span>
   );
