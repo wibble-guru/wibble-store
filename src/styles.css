@@ -215,6 +215,14 @@
   animation: line-in 0.35s ease-out;
 }
 
+.line.ink-red {
+  color: #b8545a;
+}
+
+.line.ink-red.current {
+  color: #e0656b;
+}
+
 @keyframes line-in {
   from {
     opacity: 0;
@@ -638,7 +646,7 @@
   animation: cctv-fade-out 0.22s ease-in forwards;
 }
 
-/* 계산대 형광등 아래 A4 인쇄물: 약간 누런 종이, 세 번 접었던 자국, 살짝 기울어짐. 글은 인쇄체, 볼펜 메모는 파란 잉크 */
+/* 계산대 형광등 아래 A4 인쇄물: 약간 누런 종이, 세 번 접었던 자국, 살짝 기울어짐. 글은 인쇄체, 볼펜 메모는 빨간 잉크 */
 .memo-paper {
   width: min(88vw, 440px);
   min-height: 0;
@@ -694,10 +702,10 @@
   color: #55585a;
 }
 
-/* 볼펜 글씨: 손글씨 글꼴은 번들하지 않았다. 기기에 있으면 쓰고, 없으면 기울인 파란 글씨 */
+/* 볼펜 글씨: 손글씨 글꼴은 번들하지 않았다. 기기에 있으면 쓰고, 없으면 기울인 빨간 글씨 */
 .memo-pen {
   margin: 14px 0 0 8px;
-  color: #23439a;
+  color: #b3262e;
   font: 600 15px / 1.4 "Nanum Pen Script", "나눔손글씨 펜", "Gaegu", cursive;
   font-style: italic;
   rotate: -1.5deg;

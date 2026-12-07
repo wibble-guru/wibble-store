@@ -631,7 +631,7 @@ function Play({
         {!asking ? (
           <button className="lines" onClick={advance} aria-label="다음">
             {shown.map((b, i) => (
-              <Line key={`${node.id}-${shownFrom + i}`} text={b.text} who={speakerOf(b)} current={i === shown.length - 1} />
+              <Line key={`${node.id}-${shownFrom + i}`} text={b.text} who={speakerOf(b)} ink={inkOf(b)} current={i === shown.length - 1} />
             ))}
             {!waiting && (
               <span className="more" aria-hidden="true">
@@ -642,7 +642,7 @@ function Play({
         ) : (
           <div className="question">
             <div className="lines static">
-              <Line text={lines[lines.length - 1]} who={speakerOf(beats[beats.length - 1])} current={false} />
+              <Line text={lines[lines.length - 1]} who={speakerOf(beats[beats.length - 1])} ink={inkOf(beats[beats.length - 1])} current={false} />
             </div>
             {node.question!.prompt && <p className="prompt">{node.question!.prompt}</p>}
             <div className="choices">
@@ -800,8 +800,14 @@ function speakerOf(beat: Beat | undefined): Speaker | undefined {
   return undefined;
 }
 
+/** 이 대사의 손글씨 색 (ink 큐) */
+function inkOf(beat: Beat | undefined): "red" | undefined {
+  for (const c of beat?.cues ?? []) if ("ink" in c) return c.ink;
+  return undefined;
+}
+
 /** "[점장님]\n..." 처럼 대괄호로 시작하는 줄은 메시지 카드로. who 가 있으면 이름표를 붙인다 */
-function Line({ text, who, current }: { text: string; who?: Speaker; current: boolean }) {
+function Line({ text, who, ink, current }: { text: string; who?: Speaker; ink?: "red"; current: boolean }) {
   const m = /^\[([^\]]+)\]\n?([\s\S]*)$/.exec(text);
   if (m) {
     return (
@@ -812,7 +818,7 @@ function Line({ text, who, current }: { text: string; who?: Speaker; current: bo
     );
   }
   return (
-    <span className={`line${current ? " current" : ""}`}>
+    <span className={`line${current ? " current" : ""}${ink ? ` ink-${ink}` : ""}`}>
       {who && <span className="speaker">{SPEAKERS[who]}</span>}
       {text}
     </span>

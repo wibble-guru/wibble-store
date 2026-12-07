@@ -347,6 +347,7 @@ export type Speaker = keyof typeof SPEAKERS;
  *     이렇게 펼친 것은 다음 memo 큐·장면 전환에서 풀린다
  *   · CCTV·수칙·휴대폰 화면 중 하나가 떠 있거나 컷씬이 덮고 있으면 모니터·근무 일지를 누를 수 없다
  * - who: 바로 다음 대사를 말하는 사람. 대사창에 이름표로 붙는다
+ * - ink: 바로 다음 대사를 손글씨 색으로 보여 준다 (red = 빨간 볼펜)
  * - door: 출입문이 열리고 닫힌다. 문 소리와 문 너머 바깥 빗소리를 크로스페이드로 묶어 낸다 (src/door.ts).
  *   open 하면 빗소리가 장면이 바뀌어도 계속 이어지다가 close 때 잦아든다. close가 없으면 진행이 끝날 때까지.
  *   문 소리는 열 때만 낸다. 닫힐 때 문 소리가 필요하면 { sfx: "door-close" }를 따로 둔다.
@@ -382,6 +383,7 @@ export type Cue =
   | { photo: PhotoId | null; hold?: number | "scene" }
   | { memo: boolean }
   | { who: Speaker }
+  | { ink: "red" }
   | { door: "open" | "close" }
   | { doorView: "open" }
   | { clock: string }
