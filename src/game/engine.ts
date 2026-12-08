@@ -7,6 +7,7 @@
  */
 
 import type { Cue, Place } from "./media";
+import type { resultReports } from "./result-reports";
 
 export type Trait = "P" | "T" | "A" | "S";
 export const TRAITS: Trait[] = ["P", "T", "A", "S"];
@@ -187,7 +188,7 @@ export function applyChoice(state: GameState, node: SceneNode, choice: Choice): 
 
 export type PersonalityType = {
   no: number;
-  id: string;
+  id: keyof typeof resultReports;
   name: string;
   combo: string;
   desc: string;

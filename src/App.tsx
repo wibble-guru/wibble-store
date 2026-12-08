@@ -39,6 +39,7 @@ import { CctvMonitor, preloadIdleCctv, preloadShots } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
 import { PhoneScreen, preloadPhotos } from "./view/PhoneScreen";
 import { MemoSheet } from "./view/MemoSheet";
+import { ResultReport } from "./view/ResultReport";
 import { preloadImage } from "./view/preloadImage";
 import outsideClosedArt from "./assets/store/outside_doorClosed.webp";
 import outsideOpenArt from "./assets/store/outside_doorOpen.webp";
@@ -107,24 +108,35 @@ export function App() {
 
   function finish(state: GameState) {
     const type = decideType(state.scores, state.picks, TYPES);
-    const sent = game.sendResult(type.id, { title: type.name, summary: type.summary });
-    // 결과를 보내는 순간 배경음·환경음·효과음·출입문 빗소리를 모두 정리한다
+    // 상세 결과 화면을 열 때 배경음·환경음·효과음·출입문 빗소리를 모두 정리한다
     resetDoor();
     stopAmbience();
     stopAllAudio();
-    setPhase({ kind: "result", type, state, sent });
+    setPhase({ kind: "result", type, state, sent: false });
   }
 
   function restart() {
     setLook(SPOTS.counter);
+    setBackdrop(null);
+    setFx([]);
+    setPanoramaReady(false);
+    setDoor(false);
+    peekDoor(null);
     setPhase({ kind: "title" });
   }
 
-  // 타이틀의 「근무 시작」, 결과의 「다시 하기」도 스페이스·엔터로 누른다
+  function continueFromResult() {
+    if (phase.kind !== "result" || phase.sent) return;
+    const { type } = phase;
+    const sent = game.sendResult(type.id, { title: type.name, summary: type.summary });
+    if (sent) setPhase({ ...phase, sent });
+    else restart();
+  }
+
+  // 타이틀의 「근무 시작」도 스페이스·엔터로 누른다
   useGameKeys((e) => {
     if (!isConfirm(e)) return false;
     if (status === "ready" && phase.kind === "title") setPhase({ kind: "play" });
-    else if (phase.kind === "result" && !phase.sent) restart();
     else return false;
     return true;
   });
@@ -133,16 +145,18 @@ export function App() {
 
   return (
     <main className="game">
-      <PanoramaView
-        onFirstFrame={() => setPanoramaReady(true)}
-        backdrop={backdrop}
-        fx={fx}
-        lookDeg={look}
-        onYaw={setListenerYaw}
-        onMonitor={onMonitor ?? undefined}
-        onMemo={onMemo ?? undefined}
-        doorOpen={doorOpen || doorPeek > 0}
-      />
+      {!over && (
+        <PanoramaView
+          onFirstFrame={() => setPanoramaReady(true)}
+          backdrop={backdrop}
+          fx={fx}
+          lookDeg={look}
+          onYaw={setListenerYaw}
+          onMonitor={onMonitor ?? undefined}
+          onMemo={onMemo ?? undefined}
+          doorOpen={doorOpen || doorPeek > 0}
+        />
+      )}
 
       {status === "connecting" && (
         <div className="overlay">
@@ -179,31 +193,13 @@ export function App() {
       )}
 
       {phase.kind === "result" && (
-        <div className="overlay result-overlay">
-          <section className="title">
-            <p className="eyebrow">근무 종료</p>
-            {phase.sent ? (
-              <p className="hint">결과 페이지로 이동하는 중…</p>
-            ) : (
-              <>
-                <h1>{phase.type.name}</h1>
-                <p className="hint">
-                  {phase.type.combo} · {phase.type.desc}
-                </p>
-                <p className="result-summary">{phase.type.summary}</p>
-                <p className="dev-note">
-                  결과 id {phase.type.id} · 엔딩 {phase.state.ending} · P{phase.state.scores.P} T{phase.state.scores.T} A
-                  {phase.state.scores.A} S{phase.state.scores.S}
-                  <br />
-                  단독 실행 모드 — 사이트 안에서는 이 결과 id가 사이트로 전달됩니다.
-                </p>
-                <button className="primary" onClick={restart}>
-                  다시 하기
-                </button>
-              </>
-            )}
-          </section>
-        </div>
+        <ResultReport
+          type={phase.type}
+          picks={phase.state.picks}
+          embedded={host?.embedded ?? false}
+          sent={phase.sent}
+          onContinue={continueFromResult}
+        />
       )}
 
       {host && !host.embedded && <WibbleDevBadge host={host} />}
