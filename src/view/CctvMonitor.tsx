@@ -7,7 +7,7 @@ import { playSfx } from "../sfx";
 import { preloadImage } from "./preloadImage";
 
 /**
- * CCTV 모달: 모니터 하나에 4분할(시안 순서 CAM1 CAM2 / CAM5 CAM4).
+ * CCTV 모달: 모니터 하나에 4분할(CAM1 CAM2 / CAM3 CAM4). CAM5(화장실 통로) 장면은 CAM3 칸에 띄운다.
  * 장면(shot)이 있으면 그 카메라 칸을 강조하고 영상 상태(실시간·되돌려 보기·되감기·저장)를 표시한다.
  * 나머지 칸과, 장면 없이 플레이어가 모니터를 눌러 켠 경우(shot = null)의 네 칸은 각 카메라의 실시간 대기 화면(빈 매장)이다.
  *
@@ -15,7 +15,7 @@ import { preloadImage } from "./preloadImage";
  *
  * 그림:
  * - 장면 그림: src/assets/cctv/<장면 id>.webp|png|jpg… → 지금 장면이 비추는 칸
- * - 대기 화면: src/assets/cctv/idle/<CAM>.jpg… (CAM1 CAM2 CAM4 CAM5) → 나머지 칸·장면 그림이 없는 칸
+ * - 대기 화면: src/assets/cctv/idle/<CAM>.jpg… (CAM1 CAM2 CAM3 CAM4 CAM5) → 나머지 칸·장면 그림이 없는 칸
  * - 둘 다 없으면 매장 파노라마를 잘라 흑백으로 쓴다. 시각·REC·CAM 이름은 화면 위 글자로 그린다.
  *
  * 화면이 바뀔 때(같은 모달에서 다음 cctv 큐): 모달·모니터는 그대로 두고 바뀐 칸의 그림만 짧게 끊겨 바뀐다(.feed.cut).
@@ -66,14 +66,18 @@ export function preloadShots() {
 const VIEW: Record<CamId, { deg: number; v: number; span: number }> = {
   CAM1: { deg: -5, v: 0.8, span: 80 },
   CAM2: { deg: 22, v: 0.52, span: 46 },
-  CAM5: { deg: 44, v: 0.5, span: 56 },
+  CAM3: { deg: 0, v: 0.5, span: 40 },
   CAM4: { deg: -62, v: 0.5, span: 56 },
+  CAM5: { deg: 48, v: 0.5, span: 40 },
 };
 
 /** pano.webp 세로/가로 (2016×780) */
 const PANO_ASPECT = 780 / 2016;
 
-const ORDER: CamId[] = ["CAM1", "CAM2", "CAM5", "CAM4"];
+const ORDER: CamId[] = ["CAM1", "CAM2", "CAM3", "CAM4"];
+
+/** 상시 칸이 없는 카메라 → 그 장면을 띄울 칸 */
+const SLOT: Partial<Record<CamId, CamId>> = { CAM5: "CAM3" };
 
 const MODE: Record<(typeof SHOTS)[ShotId]["mode"], string> = {
   live: "● REC",
@@ -131,7 +135,7 @@ export function CctvMonitor({
   useEffect(() => void (opened.current = true), []);
 
   if (bare && !cam) return null;
-  const tiles = bare ? [cam!] : ORDER;
+  const tiles = bare ? [cam!] : ORDER.map((id) => (cam && SLOT[cam] === id ? cam : id));
   const label = active ? `CCTV ${cam} ${MODE[mode]} — ${CAMS[cam!]}` : "CCTV 실시간 4분할 — 빈 매장";
 
   return (
