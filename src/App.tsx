@@ -20,7 +20,6 @@ import {
   PHOTOS,
   PLACE_AMB,
   SHOTS,
-  SPEAKERS,
   applyFx,
   type AmbId,
   type BackdropId,
@@ -180,29 +179,32 @@ export function App() {
 
       {phase.kind === "result" && (
         <div className="overlay result-overlay">
-          <section className="title">
-            <p className="eyebrow">근무 종료</p>
-            {phase.sent ? (
+          {phase.sent ? (
+            <section className="title">
+              <p className="eyebrow">근무 종료</p>
               <p className="hint">결과 페이지로 이동하는 중…</p>
-            ) : (
-              <>
+            </section>
+          ) : (
+            <div className="result-stack">
+              <section className="title">
+                <p className="eyebrow">근무 종료</p>
                 <h1>{phase.type.name}</h1>
                 <p className="hint">
                   {phase.type.combo} · {phase.type.desc}
                 </p>
                 <p className="result-summary">{phase.type.summary}</p>
-                <p className="dev-note">
-                  결과 id {phase.type.id} · 엔딩 {phase.state.ending} · P{phase.state.scores.P} T{phase.state.scores.T} A
-                  {phase.state.scores.A} S{phase.state.scores.S}
-                  <br />
-                  단독 실행 모드 — 사이트 안에서는 이 결과 id가 사이트로 전달됩니다.
-                </p>
-                <button className="primary" onClick={restart}>
-                  다시 하기
-                </button>
-              </>
-            )}
-          </section>
+              </section>
+              <p className="dev-note">
+                결과 id {phase.type.id} · 엔딩 {phase.state.ending} · P{phase.state.scores.P} T{phase.state.scores.T} A
+                {phase.state.scores.A} S{phase.state.scores.S}
+                <br />
+                단독 실행 모드 — 사이트 안에서는 이 결과 id가 사이트로 전달됩니다.
+              </p>
+              <button className="primary" onClick={restart}>
+                다시 하기
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -570,9 +572,15 @@ function Play({
     return true;
   });
 
-  // 장면 앞 소리 중에는 비워 두고, 줄 소리를 기다리는 중에는 앞 줄들만 보여 준다
-  const shownFrom = listening ? Math.max(0, lineIdx - 3) : Math.max(0, lineIdx - 2);
-  const shown = entering ? [] : beats.slice(shownFrom, listening ? lineIdx : lineIdx + 1);
+  // 장면 앞 소리 중에는 비워 두고, 줄 소리를 기다리는 중에는 앞 줄들만 보여 준다.
+  // 마지막 beat 는 늘 보이고, 앞 beat 는 최대 2개까지 거슬러 올라가되 줄 수(말풍선은 개수만큼) 합이 SHOWN_BUDGET 을 넘으면 멈춘다
+  const shownTo = listening ? lineIdx : lineIdx + 1;
+  let shownFrom = Math.max(0, shownTo - 1);
+  for (let used = lineCost(beats[shownFrom]); shownFrom > Math.max(0, shownTo - 3); shownFrom--) {
+    used += lineCost(beats[shownFrom - 1]);
+    if (used > SHOWN_BUDGET) break;
+  }
+  const shown = entering ? [] : beats.slice(shownFrom, shownTo);
 
   return (
     <>
@@ -630,19 +638,21 @@ function Play({
       <section ref={panelRef} className={`panel${asking ? " asking" : ""}`}>
         {!asking ? (
           <button className="lines" onClick={advance} aria-label="다음">
-            {shown.map((b, i) => (
-              <Line key={`${node.id}-${shownFrom + i}`} text={b.text} who={speakerOf(b)} ink={inkOf(b)} current={i === shown.length - 1} />
-            ))}
+            {shown.map((b, i) => {
+              const who = chatOf(b)?.who;
+              const cont = i > 0 && !!who && chatOf(shown[i - 1])?.who === who;
+              return <Line key={`${node.id}-${shownFrom + i}`} beat={b} cont={cont} current={i === shown.length - 1} />;
+            })}
             {!waiting && (
               <span className="more" aria-hidden="true">
-                ▼
+                ■
               </span>
             )}
           </button>
         ) : (
           <div className="question">
             <div className="lines static">
-              <Line text={lines[lines.length - 1]} who={speakerOf(beats[beats.length - 1])} ink={inkOf(beats[beats.length - 1])} current={false} />
+              <Line beat={beats[beats.length - 1]} cont={false} current={false} />
             </div>
             {node.question!.prompt && <p className="prompt">{node.question!.prompt}</p>}
             <div className="choices">
@@ -794,21 +804,91 @@ function runSound(c: Cue, onLook: (deg: number) => void): ReturnType<typeof play
   if ("door" in c) (c.door === "open" ? openDoor : closeDoor)();
 }
 
-/** 이 대사를 말하는 사람 (who 큐) */
-function speakerOf(beat: Beat | undefined): Speaker | undefined {
-  for (const c of beat?.cues ?? []) if ("who" in c) return c.who;
-  return undefined;
-}
-
 /** 이 대사의 손글씨 색 (ink 큐) */
 function inkOf(beat: Beat | undefined): "red" | undefined {
   for (const c of beat?.cues ?? []) if ("ink" in c) return c.ink;
   return undefined;
 }
 
-/** "[점장님]\n..." 처럼 대괄호로 시작하는 줄은 메시지 카드로. who 가 있으면 이름표를 붙인다 */
-function Line({ text, who, ink, current }: { text: string; who?: Speaker; ink?: "red"; current: boolean }) {
-  const m = /^\[([^\]]+)\]\n?([\s\S]*)$/.exec(text);
+/** 말풍선 화자: who 큐의 세 사람 + 메시지 카드에만 나오는 이전 근무자 */
+type ChatWho = Speaker | "prev";
+
+/** 말풍선에 보이는 이름 (나는 이름을 표시하지 않지만 스크린리더에는 읽힌다) */
+const CHAT_NAMES: Record<ChatWho, string> = { manager: "점장님", player: "나", guest: "손님", prev: "이전 근무자" };
+
+/** 메신저 카드 라벨 → 화자. 여기 없는 라벨([기록], [0번 근무 수칙 …])은 문서 카드로 남는다 */
+const CARD_WHO: Record<string, ChatWho> = { 점장님: "manager", 나: "player", "이전 근무자": "prev" };
+
+type Chat = { who: ChatWho; bubbles: string[]; time?: string };
+
+const CARD_RE = /^\[([^\]]+)\]\n?([\s\S]*)$/;
+
+/**
+ * 이 대사를 말풍선으로 그릴지와 그 화자·말풍선들. Line 과 대사창의 연속 화자 판정이 같이 쓴다.
+ * 메시지 카드("[점장님]\n\"줄1\"\n\"줄2\"")는 줄마다 말풍선 하나, who 큐 대사는 문자열 하나가 말풍선 하나
+ */
+function chatOf(beat: Beat | undefined): Chat | undefined {
+  if (!beat) return undefined;
+  const m = CARD_RE.exec(beat.text);
+  if (m) {
+    const label = /^(.+?)(?:\s*·\s*(\d{1,2}:\d{2}))?$/.exec(m[1].trim());
+    const who = label && CARD_WHO[label[1]];
+    if (!who) return undefined;
+    const bubbles = m[2].split("\n").filter((l) => l.trim()).map(unquote);
+    // 본문 없는 메신저 카드는 프로필만 덩그러니 남지 않게 문서 카드로
+    return bubbles.length ? { who, bubbles, time: label[2] } : undefined;
+  }
+  for (const c of beat.cues) if ("who" in c) return { who: c.who, bubbles: [unquote(beat.text)] };
+  return undefined;
+}
+
+/** 대사창에 한 번에 보이는 줄 수 예산 (지문·문서 카드 1, 말풍선 beat 는 말풍선 개수) */
+const SHOWN_BUDGET = 4;
+
+function lineCost(beat: Beat | undefined): number {
+  return chatOf(beat)?.bubbles.length ?? 1;
+}
+
+/** 양끝이 큰따옴표인 줄만 따옴표를 벗긴다 ("…" 또는 “…”) */
+function unquote(line: string): string {
+  const t = line.trim();
+  return /^["“][\s\S]*["”]$/.test(t) && t.length >= 2 ? t.slice(1, -1) : line;
+}
+
+/** "05:59" → "오전 5:59" (카카오톡 시각 표기) */
+function kakaoTime(hhmm: string): string {
+  const [h, mm] = hhmm.split(":").map(Number);
+  return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${String(mm).padStart(2, "0")}`;
+}
+
+/**
+ * 대사 한 줄. 사람의 말(who 큐·메신저 카드)은 카카오톡식 말풍선, 그 밖의 대괄호 줄은 문서 카드, 나머지는 지문.
+ * cont: 바로 앞에 보이는 줄과 같은 화자라 프로필·이름·꼬리를 떼고 이어 붙인다
+ */
+function Line({ beat, cont, current }: { beat: Beat | undefined; cont: boolean; current: boolean }) {
+  const text = beat?.text ?? "";
+  const chat = chatOf(beat);
+  if (chat) {
+    const me = chat.who === "player";
+    const name = CHAT_NAMES[chat.who];
+    const last = chat.bubbles.length - 1;
+    return (
+      <span className={`line chat ${me ? "me" : "them"}${cont ? " cont" : ""}${current ? " current" : ""}`}>
+        {!me && <span className="chat-avatar" data-who={chat.who} aria-hidden="true" />}
+        <span className="chat-main">
+          {me || cont ? <span className="sr-only">{name}: </span> : <span className="chat-name">{name}</span>}
+          {chat.bubbles.map((b, i) => (
+            <span key={i} className="chat-row">
+              <span className={`bubble${i === 0 && !cont ? " tail" : ""}`}>{b}</span>
+              {chat.time && i === last && <span className="chat-time">{kakaoTime(chat.time)}</span>}
+            </span>
+          ))}
+        </span>
+      </span>
+    );
+  }
+  const ink = inkOf(beat);
+  const m = CARD_RE.exec(text);
   if (m) {
     return (
       <span className={`line card${current ? " current" : ""}`}>
@@ -817,10 +897,5 @@ function Line({ text, who, ink, current }: { text: string; who?: Speaker; ink?: 
       </span>
     );
   }
-  return (
-    <span className={`line${current ? " current" : ""}${ink ? ` ink-${ink}` : ""}`}>
-      {who && <span className="speaker">{SPEAKERS[who]}</span>}
-      {text}
-    </span>
-  );
+  return <span className={`line${current ? " current" : ""}${ink ? ` ink-${ink}` : ""}`}>{text}</span>;
 }
