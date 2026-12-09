@@ -4,6 +4,7 @@ import { preloadImage } from "./preloadImage";
 import panoUrl from "../assets/store/pano.webp";
 import { BACKDROPS, FX, type BackdropId, type FxId } from "../game/media";
 import propsUrl from "../assets/store/props/memo.png";
+import backWallUrl from "../assets/store/props/back-wall.webp";
 import doorOpenUrl from "../assets/store/props/door-open.webp";
 import { FRAG, MEMO, MONITOR, PANO, PANO_PX, STOPS, VERT, geometry, panoRectOnScreen, screenToPano } from "./projection";
 
@@ -100,9 +101,10 @@ function loadImage(url: string) {
 
 /**
  * 늘 놓여 있는 소품 (src/assets/store/props/): 배경 그림에 없는 물건을 같은 구도의 투명 그림으로 얹는다.
- * 바꿔 끼우는 배경(pano_<id>.webp)도 같은 구도라 그대로 맞는다. 연출보다 아래
+ * 바꿔 끼우는 배경(pano_<id>.webp)도 같은 구도라 그대로 맞는다. 연출보다 아래.
+ * back-wall: 계산대 뒤 벽(파노라마 양 끝)의 과자 선반을 담배 진열장 + 빈 벽으로 덮는다 (3d/back_wall.py). 가장 아래
  */
-const PROPS = [propsUrl];
+const PROPS = [backWallUrl, propsUrl];
 
 /** 배경 위에 연출 그림들을 겹친 한 장. 연출이 없으면 배경 그대로 */
 function compose(base: HTMLImageElement, layers: HTMLImageElement[]): HTMLImageElement | HTMLCanvasElement {
