@@ -107,15 +107,20 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
   - CCTV와 같은 규칙: 「닫기」(또는 Esc)로 접으면 다음 `memo` 큐까지 접혀 있고, 매장 안에서 계산대 오른쪽 날개(CCTV 모니터 왼쪽, 컵 옆)의 근무 일지를 누르거나 키보드용 「근무 수칙 보기」로 언제든 다시 펼친다. 장면이 바뀌면 접힌다.
   - 근무 일지와 용지는 배경 그림에 없어서 `src/assets/store/props/memo.png`(파노라마와 같은 구도의 투명 그림)로 모든 배경 위에 늘 얹는다. 원래 그림 왼쪽 계산대의 용지는 대사창에 가려서 누를 수 없다. 누르는 자리는 `projection.ts`의 `MEMO`.
   - CCTV·수칙·휴대폰 화면 중 하나가 떠 있거나 컷씬이 덮고 있으면 모니터도 근무 일지도 누를 수 없다(한 번에 하나만).
+- 계산대 뒤 벽: 배경 그림에서는 파노라마 양 끝(계산대 뒤, 직원 등 뒤 벽)이 과자 선반이었다. `src/assets/store/props/back-wall.png`(원본)과 `back-wall.webp`(게임이 쓰는 것)는 이 자리를 담배 진열장과 빈 벽으로 덮는 같은 구도(2016×780)의 투명 그림이다. 왼쪽 끝은 x 0–77 진열장, 78–97 빈 벽, 오른쪽 끝은 x 1866–1906 빈 벽, 1906–2016 진열장. 진열장 위쪽도 빈 벽이다. 하부장·전자레인지 캐비닛·CCTV 모니터·근무 일지 자리는 원래 그림을 그대로 둔다. `python3 3d/back_wall.py`로 다시 만든다(역투영 방식과 조정 값은 `3d/README.md`).
+  - `PanoramaView.tsx`의 `PROPS` 맨 앞이라 가장 아래 층(근무 일지·열린 문·연출보다 아래)이고, 바꿔 끼운 배경(`pano_wSnack` `pano_wSnacks`)에도 똑같이 겹친다. 매장 밖 화면에는 안 나온다.
 - 자동문 열림: `src/assets/store/props/door-open.png`는 pano.webp의 출입문 부분(크롭 x 360–820, y 150–610)을 생성 모델로 문만 열린 모습으로 고친 뒤 같은 픽셀 자리에 맞춰(어긋남 0, 색 보정 약 2%) 문 둘레만 잘라 낸 투명 그림이다(POS 모니터 자리는 원본 그대로). 게임은 같은 픽셀을 담은 무손실 `door-open.webp`를 불러온다. 원통형 구도 그대로라 원근 보정 뒤에도 이어 붙인 티가 나지 않는다. `door` 큐로 열려 있는 동안, 그리고 `doorView` 큐의 문 소리가 나는 동안 배경(바꿔 끼운 배경 포함) 위에 겹친다.
   - 카메라별 기준 구도 가이드는 `3d/cuts.py`의 `cctv-cam1` `cctv-cam2` `cctv-cam4` `cctv-cam5f` `cctv-cam5r`로 렌더한다.
-- 컷씬은 붙어 있다(`src/view/Cutscene.tsx`). 그림은 `src/assets/cuts/`에 id 이름으로 넣으면 코드 수정 없이 붙는다. 지금 `media.ts`의 `CUTS` 11개 모두 그림이 있다(한 장: `q2a-under` `q4-floor`, 나머지는 두 장). 대본에서 쓰는 것은 `q1d-send` `q2a-under` `q4-floor` `q4-phone` `q5d-door` `exit-phone`이고, `q1a-box` `q4a-lock` `go-out` `exit-door` `exit-reflection`은 대본에서 뺐지만 그림은 남아 있다.
+- 컷씬은 붙어 있다(`src/view/Cutscene.tsx`). 그림은 `src/assets/cuts/`에 id 이름으로 넣으면 코드 수정 없이 붙는다. 지금 `media.ts`의 `CUTS` 12개 모두 그림이 있다(한 장: `q2a-under` `q4-floor`, 나머지는 두 장). 대본에서 쓰는 것은 `q1d-send` `q2a-under` `q3-fridge` `q4-floor` `q4-phone` `q5d-door` `exit-phone`이고, `q1a-box` `q4a-lock` `go-out` `exit-door` `exit-reflection`은 대본에서 뺐지만 그림은 남아 있다.
   - `q2a-under.webp` 한 장(.gif .png .jpg .avif도 됨, 움직이는 그림 가능) → 그대로 보여 준다
   - `q4-phone.1.jpg` + `q4-phone.2.jpg` 두 장 → 1번을 1.4초 보여 준 뒤 0.6초 동안 2번으로 겹쳐 넘어간다(`SWAP_MS`·`FADE_MS`). `CUTS`의 `swapSfx`가 있으면 넘어갈 때 그 효과음을 낸다
   - 큐에 `frame: N`을 주면 두 장 중 N번만 넘김·효과음 없이 보여 준다. `q1d-send`는 1번(방금 찍은 사진이 뜬 휴대폰 화면)을 `frame: 1`로 띄워 두었다가 「사진을 확대한다.」에서 `frame: 2`(확대한 화면)로 바꾼다. 두 장 모두 `q1d-photo`를 휴대폰 화면 자리에 원근 합성한 것이라 휴대폰 화면(`photo` 큐)은 따로 띄우지 않는다
   - 바로 앞 줄에도 컷씬이 떠 있었으면 매장 화면을 거치지 않고 페이드인 없이 바로 바꾼다
+  - `q3-fridge`는 배경에서 폭 28px뿐인 냉장고 문의 손자국을 크게 보여 주는 확대 컷이다. Q3 「다섯 갈래의 손가락 모양이…」부터 3줄 `frame: 1`(손자국), Q3-B 「…가장 긴 손가락 자국이 아래로 늘어나 있다.」부터 3줄 `frame: 2`(가운데 손가락 자국만 아래로 늘어남). 선택지가 뜨는 마지막 줄 전에 닫힌다. fx `handprint`·`finger-slide`는 그대로 함께 걸려 있어 컷이 닫히면 배경에 남는다
+    - 두 장 모두 휴대폰 사진 `src/assets/photos/x-fridge.jpg`(720×1281)를 16:9로 잘라(x 0–720, y 192–597) 키워 만든다. `python3 3d/fridge_cut.py`. 사진 오른쪽 아래 유리 반사의 옷자락(EXTRA-05 설정)은 크롭 밖이다. 세로 화면에서는 따로 만든 `q3-fridge.1.tall.webp` `q3-fridge.2.tall.webp`(900×1800, x 160–580, y 58–898)를 써서 손가락 네 개가 다 보인다
   - 파일이 없으면 빈 화면 두 장으로 같은 넘김을 흉내 낸다. 개발 서버에서는 id·설명이 글자로 뜬다
   - 그림은 화면을 꽉 채우도록 잘린다(모바일 세로 / PC 16:9). 중요한 동작은 가운데 세로 띠 안에 둔다
+  - 가운데 띠에 다 안 들어가는 컷은 세로 화면용 그림을 따로 둔다: `<id>.tall.webp` 또는 `<id>.1.tall.webp` + `<id>.2.tall.webp`. 게임 영역(iframe)이 가로:세로 3:4 이하일 때만 같은 장 번호의 세로용을 쓰고(`<picture>`의 `media`), 세로용이 없는 장·컷은 보통 그림 그대로다. 지금은 `q3-fridge`만 있다
   - 가이드 렌더는 `3d/cuts.py` (`3d/README.md` 참고)
 - 휴대폰 화면은 붙어 있다(`src/view/PhoneScreen.tsx`). 매장 화면·컷씬·CCTV 모달 위, 시각과 대사창 사이에 세로 휴대폰 틀을 띄운다. 그림은 `src/assets/photos/`에 `media.ts` `PHOTOS`의 id 이름(`q4-photo.webp`, .png .jpg .avif .gif도 됨)으로 넣으면 코드 수정 없이 붙는다. 지금 8장 모두 있다(720×1280 JPG).
   - 언제까지 보이는지는 `cut`과 같다: `hold`줄(기본 1, `"scene"`이면 장면 끝까지). 다른 `photo`가 나오면 바뀌고, `{ photo: null }`이면 닫히고, 장면이 바뀌면 닫힌다. 대본에서는 사진을 들여다보는 줄까지만 `hold`로 잡았다(2~5줄)
@@ -125,7 +130,7 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
     - `iphone6`: 주인공 자기 휴대폰. 실버 아이폰 6(흰 앞면, 컷씬 `q1d-send`에서 들고 있는 것) `iphone-6.png`(594×1200). 16:9 화면이라 9:16 사진이 꽉 찬다. `q2d-video` `q6c-frame` `out-video` `x-fridge`. `q1d-photo`는 이 틀로 띄우지 않고 컷씬 `q1d-send` 두 장(1번 그대로, 2번 확대)의 휴대폰 화면에 합성해 쓴다
     - `s8`: 주운 휴대폰. 갤럭시 S8(미드나잇 블랙) `galaxy-s8.png`(546×1200). 18.5:9 화면이라 안드로이드 사진 보기처럼 9:16 사진의 위아래가 검게 남는다. `q4-photo` `q4b-zoom`, 그리고 점장이 이전 근무자의 영상을 여는 `truth-01-video`
     - 두 틀은 같은 높이(최대 681px)로 뜨고, 좁은 화면에서는 너비가 먼저 막는다. 틀마다 PNG 크기·화면 자리 위치·모서리 값은 `PhoneScreen.tsx`의 `FRAMES` 한 곳에 있으니, 틀 그림을 바꾸면 그 값도 다시 잰다
-- 매장 화면 위 연출(`fx`)은 붙어 있다(`src/view/PanoramaView.tsx`). 그림은 `src/assets/fx/<id>.webp`(.png도 됨)로 넣으면 코드 수정 없이 붙는다. **이 폴더는 아직 없다**(그림 0장).
+- 매장 화면 위 연출(`fx`)은 붙어 있다(`src/view/PanoramaView.tsx`). 그림은 `src/assets/fx/<id>.webp`(.png도 됨)로 넣으면 코드 수정 없이 붙는다. 지금 `FX` 13개 중 3장이 있다: Q3 음료 냉장고의 `can-burst`(유리 안쪽에 터져 흘러내리는 거품) · `handprint`(거품 위 다섯 갈래 손가락 자국) · `finger-slide`(handprint 대신, 가장 긴 손가락 자국만 아래로 늘어남). 셋 다 가운데 냉장고 문 유리(x 943–971, y 348–435) 안에만 칠했고 `python3 3d/fridge_fx.py`로 다시 만든다. 손은 실제 크기로는 5px도 안 돼서 2.4배 키웠지만, 게임 화면에서는 냉장고가 멀어 "거품 위 부채꼴 자국" 정도로만 보인다. 그래서 손자국 대목에는 확대 컷 `q3-fridge`를 함께 띄운다.
   - `pano.webp`와 **같은 240° 원통형 구도·크기(2016×780)의 배경이 투명한 그림**이다. 연출이 있는 자리만 칠하고 나머지는 비워 둔다. 3D 가이드 렌더나 `pano.webp` 위에 겹쳐 그리면 자리가 맞는다
   - 떠 있는 연출을 매장 배경(`pano` 큐로 바꾼 배경 포함) 위에 `media.ts` `FX` 순서대로 겹쳐 한 장으로 원근 보정한다. 그래서 시선을 돌려도 제자리에 붙어 있고, 연출이 바뀔 때 배경처럼 짧게 디졸브된다. 겹치는 일은 연출이 바뀔 때만 한다
   - 파일이 없는 연출은 그리지 않는다. 개발 서버에서는 왼쪽 위 큐 글자에 떠 있는 연출과 「그림 없음」이 뜬다
@@ -166,10 +171,10 @@ src/
   sfx.ts                효과음 재생 (media.ts SFX 중 file이 있는 것만)
   spatial.ts            좌우 위치: 출입문 쪽·화장실 쪽에 고정된 소리가 시선 방향을 따라 움직임, 걸어가는 소리
   door.ts               출입문 큐: 문 소리 + 문 너머 바깥 빗소리 크로스페이드
-  assets/store/         매장 파노라마 pano.webp, 바꿔 끼우는 배경 pano_<id>.webp, 매장 밖 outside.webp, props/ 얹는 소품(근무 일지, 열린 자동문)
+  assets/store/         매장 파노라마 pano.webp, 바꿔 끼우는 배경 pano_<id>.webp, 매장 밖 outside.webp, props/ 얹는 소품(계산대 뒤 벽, 근무 일지, 열린 자동문)
   assets/cuts/          컷씬 그림 (id 이름)
   assets/cctv/          CCTV 장면 그림 (SHOTS id 이름), idle/ 카메라별 대기 화면 (CAMS id 이름)
-  assets/fx/            매장 화면 위 연출 그림 (id 이름, 파노라마와 같은 구도의 투명 그림. 아직 없음)
+  assets/fx/            매장 화면 위 연출 그림 (id 이름, 파노라마와 같은 구도의 투명 그림. 지금 냉장고 연출 3장)
   assets/photos/        휴대폰 화면 그림 (id 이름)
   assets/fonts/         UI 글꼴 Neo둥근모 Code (neodgm_code.woff2, OFL 1.1 — neodgm-OFL.txt)
   styles.css            팔레트(MOOD.md), 세로·가로 레이아웃, 옛날 단말 UI(--retro-*)
