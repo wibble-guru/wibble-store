@@ -132,3 +132,31 @@ python3 postprocess.py $(ls renders/cuts/*_color.png | sed 's|renders/||; s|_col
 - 두 장 넘김 컷(`.1` → `.2`)은 카메라가 같으니, `.1`을 먼저 생성하고 `.2`는 `.1` 결과를 바탕으로 바뀐 부분만 인페인팅하면 두 장이 어긋나지 않는다
 - 카메라·소품 위치는 `cuts.py`의 컷 함수에서 고친다 (`aim(x, y, z, yaw, pitch, lens)`)
 - 컷별 생성 프롬프트: 노션 「컷신·효과음 프롬프트 모음」
+
+## 배경 위에 얹는 그림 (Python만, Blender 없이)
+
+`pano.webp`와 같은 구도(2016×780)의 투명 그림을 직접 그리는 스크립트. 저장소 루트에서 돌리고, 다시 돌려도 바이트까지 같은 파일이 나온다.
+
+| 스크립트 | 만드는 것 | 조정 값 |
+|---|---|---|
+| `back_wall.py` | `src/assets/store/props/back-wall.png`·`.webp`. 계산대 뒤 벽(파노라마 양 끝)의 과자 선반을 담배 진열장 + 빈 벽으로 덮는다. 벽을 평면으로 보고 픽셀마다 역투영해 그리고, 빈 벽 색은 오른쪽 옆벽을 높이별로 따서 잇는다. 하부장·전자레인지 캐비닛·CCTV 받침대는 마스크로 피한다 | 맨 위 `SIDES`(좌우별 벽까지 거리 `dist`, 모서리 `corner`, 칠할 x 범위, 진열장 끝 `cab_end`, 하부장 윗선 `slab`, 밝기 `gain`), 진열장 `CAB_DEPTH` `CAB_Z` `SHELF_Z` `ROWS` `BAY` |
+| `fridge_fx.py` | `src/assets/fx/can-burst.webp` `handprint.webp` `finger-slide.webp`. 가운데 냉장고 문 유리 안에만 거품·손가락 자국을 칠한다. 손가락 자리는 같은 자리 `pano.webp` 픽셀을 옮겨 칠해 "거품이 닦인 유리"처럼 보이게 한다 | 맨 위 유리 사각형 `GX0`–`GY1`, 터진 자리 `BURST`, 손 자리 `HAND`, 손 과장 배율 `HAND_SCALE`(지금 2.4), 색 `FOAM` `LIQUID` |
+
+```bash
+python3 3d/back_wall.py
+python3 3d/fridge_fx.py                  # --preview DIR 을 주면 배경에 겹친 확인용 그림도 DIR에 저장
+```
+
+- 둘 다 `pano.webp`를 기준으로 자리를 맞췄다. 배경 그림을 다시 만들어 벽·냉장고 자리가 바뀌면 위 조정 값을 다시 잰다
+- `fridge_fx.py`는 손가락 자리에 `pano.webp` 픽셀을 쓰므로, 바꿔 끼우는 배경의 냉장고 부분이 `pano.webp`와 크게 달라지면 자국 안쪽이 어긋나 보인다
+
+컷씬 `q3-fridge` 두 장(`src/assets/cuts/q3-fridge.1.webp` `.2.webp`, 1672×941)은 `fridge_cut.py`가 `src/assets/photos/x-fridge.jpg`에서 만든다.
+`.1`은 사진을 16:9로 잘라(폭 전체, 맨 위 `CROP_Y0`) 약 2.3배 키운 손자국, `.2`는 `.1` 픽셀을 재료로 가운데 손가락 자국만 아래로 늘이고(`SLIDE_TO`) 위쪽을 더 깨끗하게 한 것이다.
+
+```bash
+python3 3d/fridge_cut.py                 # 가로용·세로용 네 장. --preview DIR 을 주면 전체·세로 화면 모의 화면·나란히 비교 PNG도 DIR에 저장
+```
+
+세로 화면용 두 장(`q3-fridge.1.tall.webp` `.2.tall.webp`, 900×1800)도 같이 만든다. 가로용은 세로 화면에서 cover로 가운데 약 26%만 남아 손 모양이 읽히지 않아서, 사진을 1:2로 따로 잘랐다(x 160–580, y 58–898). 9:16이 아니라 1:2인 것은 375×812에서 좌우가 덜 잘리게 하려는 것이다. 구도는 맨 위 `VIEWS`에서 고친다.
+
+- 옷자락 반사: 몸통은 y 약 620부터 아래로 갈수록 왼쪽으로 넓어지고(x 612 → 565), 그 위 x 622–642에 y 520부터 아주 흐린 가는 줄이 있다(`REFLECTION` `REFLECTION_TOP`). 크롭이 여기에 걸치면 스크립트가 멈춘다. 가로용은 폭 전체를 써서 아래 끝(y 597)에 그 흐린 줄 끝이 걸치지만 옷자락으로는 읽히지 않는다

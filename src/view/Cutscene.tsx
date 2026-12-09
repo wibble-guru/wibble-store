@@ -14,6 +14,9 @@ import { preloadImage } from "./preloadImage";
  *
  * 화면 비율이 모바일 세로 / PC 16:9로 달라서 그림은 화면을 꽉 채우도록 잘린다(cover).
  * 그림을 만들 때 중요한 동작은 가운데 세로 띠 안에 두면 양쪽에서 다 보인다.
+ * 가운데 띠에 다 안 들어가는 컷은 세로 화면용 그림을 따로 둔다: `<id>.tall.webp`, `<id>.1.tall.webp` + `<id>.2.tall.webp`.
+ * 게임 영역이 TALL_MEDIA(세로 화면)일 때만 같은 장 번호의 세로용을 쓰고, 세로용이 없는 장·컷은 보통 그림 그대로다.
+ * 게임은 iframe(host)을 꽉 채우므로 미디어 쿼리는 기기 화면이 아니라 게임 영역의 비율을 따른다.
  *
  * ※ 기능 확인용. 컷씬 틀(전환 방식·여백·연출)의 최종 디자인은 Figma에서 확정한 뒤 바꾼다.
  */
@@ -29,23 +32,32 @@ const files = import.meta.glob<string>("../assets/cuts/*.{gif,webp,png,jpg,jpeg,
   import: "default",
 });
 
-/** 컷씬 id → 그림 주소 (1장 또는 2장) */
+/** 세로용 그림(.tall)으로 바꾸는 게임 영역 비율 */
+const TALL_MEDIA = "(max-aspect-ratio: 3/4)";
+
+/** 컷씬 id → 그림 주소 (1장 또는 2장). TALL은 세로 화면용 (같은 장 번호 자리) */
 const ART: Partial<Record<CutId, string[]>> = {};
+const TALL: Partial<Record<CutId, string[]>> = {};
 for (const [path, url] of Object.entries(files)) {
-  const m = /\/([^/]+?)(?:\.([12]))?\.[a-z0-9]+$/i.exec(path);
+  const m = /\/([^/]+?)(?:\.([12]))?(\.tall)?\.[a-z0-9]+$/i.exec(path);
   if (!m || !(m[1] in CUTS)) {
     if (import.meta.env.DEV) console.warn(`[컷씬] ${path}: media.ts CUTS에 없는 id라서 쓰지 않습니다`);
     continue;
   }
   const id = m[1] as CutId;
-  (ART[id] ??= [])[m[2] ? Number(m[2]) - 1 : 0] = url;
+  ((m[3] ? TALL : ART)[id] ??= [])[m[2] ? Number(m[2]) - 1 : 0] = url;
 }
 
 const framesOf = (id: CutId) => (ART[id] ?? []).filter(Boolean);
+/** 보통 그림 i번 장에 맞는 세로용 그림 (없으면 undefined) */
+const tallOf = (id: CutId, i: number) => TALL[id]?.[framesOf(id).length === 1 ? 0 : i];
 
-/** 컷씬이 처음 뜰 때 그림이 늦게 뜨지 않도록 미리 받아 둔다 */
+/** 컷씬이 처음 뜰 때 그림이 늦게 뜨지 않도록 미리 받아 둔다 (세로 화면이면 세로용이 있는 장은 그쪽을) */
 export function preloadCuts() {
-  for (const urls of Object.values(ART)) for (const url of urls ?? []) preloadImage(url, "low");
+  const tall = window.matchMedia(TALL_MEDIA).matches;
+  for (const id of Object.keys(ART) as CutId[]) {
+    framesOf(id).forEach((url, i) => preloadImage((tall && tallOf(id, i)) || url, "low"));
+  }
 }
 
 /**
@@ -83,10 +95,22 @@ export function Cutscene({ id, frame, chained }: { id: CutId; frame?: number; ch
               </p>
             )
           ) : (
-            <img src={frames[i]} alt="" decoding="async" draggable={false} />
+            <CutImage src={frames[i]} tall={tallOf(id, i)} />
           )}
         </div>
       ))}
     </div>
+  );
+}
+
+/** 그림 한 장. 세로용이 있으면 <picture>로 세로 화면에서만 바꿔 끼운다 (picture는 상자 없이 둬서 .cut-frame img 규칙이 그대로 맞는다) */
+function CutImage({ src, tall }: { src: string; tall?: string }) {
+  const img = <img src={src} alt="" decoding="async" draggable={false} />;
+  if (!tall) return img;
+  return (
+    <picture style={{ display: "contents" }}>
+      <source media={TALL_MEDIA} srcSet={tall} />
+      {img}
+    </picture>
   );
 }

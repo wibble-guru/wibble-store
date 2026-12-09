@@ -1,9 +1,9 @@
 .store-report {
-  /* 법정 결과 화면과 같은 색과 본문 폭을 사용한다. 게임 플레이 팔레트에는 적용하지 않는다. */
-  --report-paper: #efe8da;
-  --report-heading: #f3ede2;
-  --report-muted: #a39b8c;
-  --report-line: rgb(239 232 218 / 0.26);
+  /* 결과 서류: 수칙 용지와 같은 종이(--paper 계열) 위에 본문을 싣고, 종이 밖 글자는 자막형(--sub-ink·--sub-shadow)으로 둔다 */
+  --report-heading: var(--paper-ink);
+  --report-body: #33373a;
+  --report-muted: #5f6264;
+  --report-line: rgb(38 41 42 / 0.22);
   --report-accent: #c8372d;
   --report-text: 17px;
   --report-gap: 32px;
@@ -18,7 +18,8 @@
   scrollbar-width: none;
   padding: max(44px, env(safe-area-inset-top)) 20px max(40px, env(safe-area-inset-bottom));
   background: #0e0d0c;
-  color: var(--report-paper);
+  color: var(--sub-ink);
+  font-family: var(--sans-font);
   overflow-wrap: anywhere;
 }
 
@@ -27,6 +28,7 @@
   gap: 8px;
   width: min(100%, 680px);
   text-align: center;
+  text-shadow: var(--sub-shadow);
 }
 
 .store-report-head p {
@@ -37,22 +39,26 @@
   font-size: clamp(17px, 2.6vmin, 20px);
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: color-mix(in srgb, var(--report-paper) 78%, transparent);
+  color: var(--sub-ink);
 }
 
 .store-report-head p:last-child {
   max-width: 34em;
   font-size: 15px;
   line-height: 1.7;
-  color: var(--report-muted);
+  color: #a39b8c;
 }
 
+/* 본문: 종이 서류 한 장 */
 .store-report-card {
   display: grid;
   gap: var(--report-gap);
   width: min(100%, 720px);
-  padding: 48px 0 var(--report-gap);
-  border-block: 1px solid var(--report-line);
+  padding: 44px 40px 40px;
+  border-radius: 2px;
+  background: var(--paper);
+  box-shadow: var(--paper-shadow);
+  color: var(--report-body);
 }
 
 .store-report-card h1 {
@@ -75,11 +81,11 @@
 
 .store-report-card .store-report-lead {
   font-size: calc(var(--report-text) + 1px);
+  color: var(--report-heading);
 }
 
 .store-report-card .store-report-intro {
   margin-top: calc(12px - var(--report-gap));
-  color: color-mix(in srgb, var(--report-paper) 86%, transparent);
 }
 
 .store-report-card section {
@@ -115,10 +121,6 @@
   background: var(--report-accent);
 }
 
-.store-report-card section p {
-  color: color-mix(in srgb, var(--report-paper) 92%, transparent);
-}
-
 .store-report-card .store-report-summary {
   gap: 8px;
   margin-top: -12px;
@@ -140,7 +142,7 @@
   font-size: clamp(19px, 3vmin, 22px);
   font-weight: 700;
   line-height: 1.55;
-  color: var(--report-paper);
+  color: var(--report-heading);
 }
 
 .store-report-pair {
@@ -149,14 +151,17 @@
   gap: 48px;
 }
 
+/* 분석 근거: 서류 뒤에 덧붙인 작은 종이 쪽지 */
 .store-report-details {
   display: grid;
   gap: 16px;
   width: min(100%, 720px);
-  padding: 32px;
-  border: 1px solid var(--report-line);
-  border-radius: 4px;
-  background: rgb(255 255 255 / 0.03);
+  padding: 28px 32px;
+  rotate: -0.4deg;
+  border-radius: 2px;
+  background: var(--paper);
+  box-shadow: var(--paper-shadow);
+  color: var(--report-body);
 }
 
 .store-report-details ul {
@@ -174,7 +179,7 @@
 }
 
 .store-report-details span,
-.store-report-note {
+.store-report-details .store-report-note {
   color: var(--report-muted);
   font-size: 14px;
 }
@@ -185,35 +190,60 @@
   line-height: 1.7;
 }
 
-.store-report-next {
-  min-width: 10em;
-  min-height: 48px;
-  padding: 0 32px;
-  border: 1px solid var(--report-paper);
-  border-radius: 4px;
-  background: var(--report-paper);
-  color: #141210;
-  font-weight: 800;
+/* 종이 밖(이동 중 안내)은 자막형 */
+.store-report > .store-report-note {
+  font-size: 14px;
+  color: #a39b8c;
+  text-shadow: var(--sub-shadow);
 }
 
-.store-report-next:hover {
-  background: #fff;
+/* 다음 버튼: 타이틀의 .primary 와 같은 상자 없는 픽셀체 항목 */
+.store-report-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: #d6d29a;
+  font: 700 15px / 1 var(--retro-font);
+  letter-spacing: 0.04em;
+  text-shadow: var(--sub-shadow);
+}
+
+.store-report-next::before {
+  content: "■";
+  font-size: 9px;
+  color: var(--lamp);
+}
+
+.store-report-next:hover,
+.store-report-next:focus-visible {
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+}
+
+.store-report-next:hover::before,
+.store-report-next:focus-visible::before {
+  color: #fff;
 }
 
 .store-report-next:focus-visible {
-  outline: 2px solid var(--report-paper);
-  outline-offset: 3px;
+  outline: 1px solid rgb(255 255 255 / 0.55);
+  outline-offset: 0;
 }
 
 @media (max-aspect-ratio: 4/5) {
   .store-report {
     --report-text: 16.5px;
     --report-gap: 24px;
-    padding-inline: 18px;
+    padding-inline: 14px;
   }
 
   .store-report-card {
-    padding-top: 32px;
+    padding: 28px 20px 24px;
   }
 
   .store-report-pair {
@@ -222,6 +252,6 @@
   }
 
   .store-report-details {
-    padding: 24px;
+    padding: 22px 20px;
   }
 }
