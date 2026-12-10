@@ -9,8 +9,8 @@ type Props = {
   onStart: () => void;
 };
 
-/** 메뉴를 고르고 화면이 꺼질 때까지(테이프가 끊기는 연출) */
-const CUT_MS = 520;
+/** 메뉴를 고르고 화면이 어두워질 때까지 (title-screen.css의 ts-off와 같게) */
+const CUT_MS = 220;
 
 /** 녹화 화면 시계는 새벽 1시 59분 52초에서 출발해 곧 02:00을 넘긴다 */
 const CLOCK_START = 1 * 3600 + 59 * 60 + 52;
@@ -29,7 +29,7 @@ function clock(sec: number) {
 /**
  * 시작 화면: 매장 CCTV 녹화 화면 위에 제목과 메뉴 한 줄.
  * 야간 근무 공포 게임·아날로그 호러의 관례(화면 구석의 REC·카메라 번호·시각, 왼쪽 아래의 작은 글자 메뉴)를 따른다.
- * 할 일은 하나, "근무 시작"을 고르면 화면이 끊기고 근무가 시작된다.
+ * 할 일은 하나, "근무 시작"을 고르면 화면이 짧게 어두워지고 근무가 시작된다.
  * (스페이스·엔터는 App의 게임 키가 바로 시작한다)
  */
 export function TitleScreen({ questions, minutes, onStart }: Props) {

@@ -192,7 +192,7 @@
   text-shadow: var(--sub-shadow);
   white-space: nowrap;
   pointer-events: none;
-  animation: edge-hint 1.2s ease-in-out infinite;
+  box-shadow: 0 0 10px 2px rgb(var(--accent-rgb) / 0.25);
 }
 
 .edge-hint.next {
@@ -201,27 +201,6 @@
 
 .edge-hint.prev {
   left: var(--edge-l);
-  animation-name: edge-hint-prev;
-}
-
-@keyframes edge-hint {
-  50% {
-    box-shadow: 0 0 14px 3px rgb(var(--accent-rgb) / 0.4);
-    translate: 4px 0;
-  }
-}
-
-@keyframes edge-hint-prev {
-  50% {
-    box-shadow: 0 0 14px 3px rgb(var(--accent-rgb) / 0.4);
-    translate: -4px 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .edge-hint {
-    animation: none;
-  }
 }
 
 /* ---------------------------------------------------------------- 상단 시각
@@ -271,7 +250,7 @@
   }
 }
 
-/* 시각: 램프 노랑 고정폭, 콜론이 1초마다 깜박인다 */
+/* 시각: 램프 노랑 고정폭 */
 .clock {
   font-size: var(--text-2xl);
   font-weight: 400;
@@ -279,10 +258,6 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   color: rgb(var(--ink-rgb) / 0.92);
-}
-
-.clock .colon {
-  animation: blink 1s steps(2) infinite;
 }
 
 /* 지금 있는 곳: 시각 오른쪽에 / 로 이어 덤덤하게. 장면이 바뀌면 살짝 깜박이며 바뀐다 */
@@ -851,23 +826,6 @@
 .choices button:focus-visible {
   background: rgb(var(--ink-rgb) / 0.06);
   color: #f2f5ee;
-  animation: choice-flicker 0.32s steps(1);
-}
-
-/* 고를 때 형광등처럼 한 번 깜빡인다 */
-@keyframes choice-flicker {
-  0% {
-    opacity: 0.55;
-  }
-  30% {
-    opacity: 1;
-  }
-  55% {
-    opacity: 0.75;
-  }
-  70% {
-    opacity: 1;
-  }
 }
 
 .choices button:hover::before,
@@ -1031,15 +989,14 @@
   translate: none;
 }
 
-/* 매장 화면 속 누를 수 있는 물건 (PanoramaView, projection.ts MONITOR·MEMO): 누를 수 있을 때 은은한 빛, 마우스를 올리면 진하게 */
+/* 매장 화면 속 누를 수 있는 물건 (PanoramaView, projection.ts MONITOR·MEMO): 누를 수 있을 때 은은한 빛(움직이지 않는다), 마우스를 올리면 진하게 */
 .spot-glow {
   position: absolute;
   border-radius: 3px;
   pointer-events: none;
   box-shadow:
     0 0 0 1px rgb(var(--accent-rgb) / 0.35),
-    0 0 12px 2px rgb(var(--accent-rgb) / 0.18);
-  animation: spot-breathe 2.6s ease-in-out infinite;
+    0 0 12px 2px rgb(var(--accent-rgb) / 0.22);
 }
 
 .pano.spot-hover {
@@ -1047,7 +1004,6 @@
 }
 
 .spot-glow.hover {
-  animation: none;
   box-shadow:
     0 0 0 2px rgb(var(--accent-rgb) / 0.9),
     0 0 18px 4px rgb(var(--accent-rgb) / 0.45);
@@ -1333,35 +1289,19 @@
   background-size: cover;
   background-position: center;
   filter: contrast(1.05) brightness(0.88);
-  animation: idle-flicker 7.3s steps(1) infinite;
 }
 
 .screen.has-on .cam:not(.on) .feed.plate {
   filter: contrast(1.05) brightness(0.62);
 }
 
-/* 칸마다 깜빡임 박자를 어긋나게 */
-.cam:nth-child(2) .feed.plate {
-  animation-duration: 9.1s;
-  animation-delay: -3s;
-}
-.cam:nth-child(3) .feed.plate {
-  animation-duration: 6.4s;
-  animation-delay: -1.2s;
-}
-.cam:nth-child(4) .feed.plate {
-  animation-duration: 8.2s;
-  animation-delay: -5s;
-}
-
-/* 녹화 잡음: 작은 잡음 무늬를 큰 판에 깔고 판을 띄엄띄엄 옮긴다 (transform만 움직여 가볍다) */
+/* 녹화 잡음: 작은 잡음 무늬를 깐다 (움직이지 않는다) */
 .cam .noise {
   position: absolute;
   inset: -50%;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
   opacity: 0.07;
   pointer-events: none;
-  animation: noise-shift 0.6s steps(1) infinite;
 }
 
 /* 화면이 바뀐 칸만 짧게 끊긴다 (모달이 열린 뒤 다음 cctv 큐) */
@@ -1369,22 +1309,10 @@
   animation: feed-cut 0.18s steps(3);
 }
 
-.cam.on .feed.cut {
-  animation:
-    feed-cut 0.18s steps(3),
-    feed-jitter 3.2s steps(1) infinite;
-}
-
 .cam.rewind .feed.cut {
   animation:
     feed-cut 0.18s steps(3),
     feed-rewind 0.22s steps(2) infinite;
-}
-
-.cam:not(.on) .feed.plate.cut {
-  animation:
-    feed-cut 0.18s steps(3),
-    idle-flicker 7.3s steps(1) infinite;
 }
 
 /* 닫힐 때: 모니터가 그대로 흐려지며 사라진다 (CCTV가 꺼지는 것이 아니라 화면만 닫는 것) */
@@ -1397,10 +1325,6 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   z-index: 1;
-}
-
-.cam.on .feed {
-  animation: feed-jitter 3.2s steps(1) infinite;
 }
 
 .cam.rewind .feed {
@@ -1422,7 +1346,6 @@
 
 .cam.live .cam-mode {
   color: #ff4a4a;
-  animation: blink 1.2s steps(2) infinite;
 }
 
 .cam-label {
@@ -1448,6 +1371,7 @@
   }
 }
 
+/* 점프스케어(view/cctv-scare.css)가 쓴다 */
 @keyframes feed-jitter {
   0%,
   94% {
@@ -1482,58 +1406,13 @@
   }
 }
 
-@keyframes idle-flicker {
-  0%,
-  96% {
-    opacity: 1;
-  }
-  97% {
-    opacity: 0.82;
-  }
-  98% {
-    opacity: 0.95;
-    transform: translateY(0.6%);
-  }
-}
-
-@keyframes noise-shift {
-  0% {
-    transform: translate(0, 0);
-  }
-  20% {
-    transform: translate(-13%, 7%);
-  }
-  40% {
-    transform: translate(9%, -11%);
-  }
-  60% {
-    transform: translate(-6%, -4%);
-  }
-  80% {
-    transform: translate(12%, 10%);
-  }
-}
-
-@keyframes spot-breathe {
-  50% {
-    box-shadow:
-      0 0 0 1px rgb(var(--accent-rgb) / 0.55),
-      0 0 16px 3px rgb(var(--accent-rgb) / 0.3);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .cctv-dim,
   .monitor,
   .phone-feed,
-  .cam.on .feed,
   .cam.rewind .feed,
-  .cam.live .cam-mode,
-  .cam .feed.plate,
   .cam .feed.cut,
-  .cam .noise,
-  .memo,
-  .spot-glow {
+  .memo {
     /* 위의 .cam.on .feed.cut 같은 더 구체적인 규칙까지 끈다 */
     animation: none !important;
   }
@@ -1804,11 +1683,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .choices button.picked,
-  .choices button:hover,
-  .choices button:focus-visible,
-  .opt button:hover,
-  .opt button:focus-visible {
+  .choices button.picked {
     animation: none;
   }
 }
@@ -1868,7 +1743,6 @@
   border-color: rgb(var(--ink-rgb) / 0.6);
   background: rgb(var(--ink-rgb) / 0.06);
   color: #f2f5ee;
-  animation: choice-flicker 0.32s steps(1);
 }
 
 .opt button:focus-visible {

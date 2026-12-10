@@ -16,10 +16,10 @@ type Props = {
 /** 네 성향 축의 이름 (기획서 7절: 원칙 P · 탐색 T · 행동 A · 소통 S) */
 const TRAIT_LABEL: Record<Trait, string> = { P: "원칙", T: "탐색", A: "행동", S: "소통" };
 
-/** 영수증 한 줄이 찍히는 간격과, 다 찍힌 뒤 판정 도장까지 기다리는 시간 */
-const PRINT_STEP_MS = 190;
-const PRINT_HEAD_MS = 900;
-const PRINT_TAIL_MS = 1000;
+/** 영수증 한 줄이 찍히는 간격과, 다 찍힌 뒤 결과를 펼치기까지 기다리는 시간 (8줄이면 모두 합쳐 1.3초쯤) */
+const PRINT_STEP_MS = 80;
+const PRINT_HEAD_MS = 250;
+const PRINT_TAIL_MS = 400;
 
 /** 가상의 가게 정보 (실제 편의점 브랜드를 흉내 내지 않는다. 지점명은 일부러 지워져 있다) */
 const STORE_NAME = "심야 편의점";
@@ -148,7 +148,6 @@ export function ResultReport({ type, picks, embedded, sent, onContinue }: Props)
   };
 
   const no = pad2(type.no);
-  const barcodeDigits = `8 80${no}24 0${no}6 ${(type.no * 7) % 10}`;
 
   if (!revealed) {
     return (
@@ -185,10 +184,7 @@ export function ResultReport({ type, picks, embedded, sent, onContinue }: Props)
       {/* 결과 카드: 진열대 가격표처럼. 공유 카드와 같은 내용을 한 장에 (스크린샷 한 번으로 공유되도록) */}
       <header className="store-result-card">
         <p className="store-result-strip">
-          <span className="store-result-brand">
-            <i aria-hidden="true" />
-            {STORE_NAME} · 근무자 판정서
-          </span>
+          <span>{STORE_NAME} · 근무자 판정서</span>
           <span>No.{no}</span>
         </p>
 
@@ -205,31 +201,16 @@ export function ResultReport({ type, picks, embedded, sent, onContinue }: Props)
               {type.combo} · {type.desc}
             </p>
           </div>
-          <span className="store-result-stamp" aria-hidden="true">
-            판정
-          </span>
         </div>
 
-        <p className="store-result-hook">
-          <span className="store-result-hook-tag" aria-hidden="true">
-            오늘의
-            <br />
-            한마디
-          </span>
-          <span>“{share.hook}”</span>
-        </p>
-
         <div className="store-result-facts">
-          <p className="store-facts-head">
-            <strong>성향정보</strong>
-            <span>1회 근무 · 선택 {choices.length}회 기준</span>
-          </p>
+          <h2 className="store-facts-head">성향정보</h2>
           <ul className="store-result-axes" aria-label="성향 점수">
-            {TRAITS.map((t, i) => (
+            {TRAITS.map((t) => (
               <li key={t} className={t === first ? "is-main" : t === second ? "is-sub" : undefined}>
                 <span className="store-axis-label">{TRAIT_LABEL[t]}</span>
                 <span className="store-axis-track">
-                  <span className="store-axis-fill" style={{ width: `${(scores[t] / top) * 100}%`, animationDelay: `${0.5 + i * 0.12}s` }} />
+                  <span className="store-axis-fill" style={{ width: `${(scores[t] / top) * 100}%` }} />
                 </span>
                 <span className="store-axis-score">{scores[t]}점</span>
               </li>
@@ -259,11 +240,6 @@ export function ResultReport({ type, picks, embedded, sent, onContinue }: Props)
             </strong>
           </p>
         </div>
-
-        <div className="store-result-code" aria-hidden="true">
-          <Barcode className="store-barcode" code={type.id} />
-          <span>{barcodeDigits}</span>
-        </div>
       </header>
 
       {/* 그날 밤의 기록: 고른 선택을 POS 영수증 품목처럼 시각 순서대로 */}
@@ -274,7 +250,6 @@ export function ResultReport({ type, picks, embedded, sent, onContinue }: Props)
               <p className="store-night-store">
                 {STORE_NAME} {STORE_BRANCH}
               </p>
-              <p>사업자 000-24-0{no}00 · 24시간 영업</p>
               <h2 id="store-night-title">그날 밤의 기록</h2>
               <p className="store-night-meta">
                 <span>근무자: 당신</span>
@@ -293,8 +268,8 @@ export function ResultReport({ type, picks, embedded, sent, onContinue }: Props)
                 <time>02:00</time>
                 <p>출근</p>
               </li>
-              {choices.map(({ node, time, title: sceneTitle, text, main, sub }, i) => (
-                <li key={node} style={{ animationDelay: `${0.15 + i * 0.08}s` }}>
+              {choices.map(({ node, time, title: sceneTitle, text, main, sub }) => (
+                <li key={node}>
                   <time>{time}</time>
                   <div>
                     <p className="store-night-scene">
@@ -356,9 +331,6 @@ export function ResultReport({ type, picks, embedded, sent, onContinue }: Props)
               tabIndex={tab === i ? 0 : -1}
               onClick={() => pickTab(i)}
             >
-              <span className="store-tab-code" aria-hidden="true">
-                A{i + 1}
-              </span>
               {label}
             </button>
           ))}
