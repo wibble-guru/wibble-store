@@ -4,6 +4,7 @@ import pano from "../assets/store/pano.webp";
 import { PANO } from "./projection";
 import { setCctvAmbience } from "../amb";
 import { playSfx } from "../sfx";
+import { audioContext, output } from "../audio";
 import { preloadImage } from "./preloadImage";
 import "./cctv-scare.css";
 
@@ -108,7 +109,7 @@ function crop(cam: CamId) {
 
 /**
  * 얼굴이 정면으로 보이는 장면 → 그림 안 얼굴 위치(%, 1280×720 기준).
- * 이 장면이 뜨면 신호가 잠깐 끊긴 뒤 얼굴 쪽으로 천천히 확대된다 (cctv-scare.css). 동작 줄이기 설정이면 그대로 둔다.
+ * 이 장면이 뜨면 지직거리며 얼굴이 화면 가득 확 다가왔다가 다시 튕겨 나간다 (cctv-scare.css, 소리·진동은 useScareBuzz). 동작 줄이기 설정이면 그대로 둔다.
  */
 const FACE: Partial<Record<ShotId, { x: number; y: number }>> = {
   "q8-live-up": { x: 39.6, y: 10.7 },
@@ -196,11 +197,65 @@ function Feed({ cam, shot, cut }: { cam: CamId; shot: ShotId | null; cut: boolea
 }
 
 /** 얼굴 장면이 뜰 때 휴대폰이면 한 번 짧게 떤다 (동작 줄이기 설정이면 안 떤다) */
+/** 점프스케어 박자 (cctv-scare.css의 scare-jump 20%·70% 지점, 1.6초 기준) */
+const JUMP_IN_MS = 320;
+const JUMP_OUT_MS = 1120;
+
 function useScareBuzz(on: boolean) {
   useEffect(() => {
     if (!on || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    navigator.vibrate?.([40, 70, 140]);
+    // 지직(신호 끊김) → 쾅(얼굴이 다가옴, 진동) → 지직(튕겨 나감)
+    staticBurst(0, 0.28, 0.35);
+    staticBurst(JUMP_IN_MS / 1000, 0.55, 0.9, true);
+    staticBurst(JUMP_OUT_MS / 1000, 0.32, 0.5);
+    const t = window.setTimeout(() => navigator.vibrate?.([60, 40, 220]), JUMP_IN_MS);
+    return () => window.clearTimeout(t);
   }, [on]);
+}
+
+/**
+ * 지직 소리를 그 자리에서 만든다 (파일 없음): 흰 잡음을 띠 필터로 거칠게 깎고 툭툭 끊어 낸다.
+ * thump면 낮은 '쿵'을 겹친다 (얼굴이 다가오는 순간). 소리가 막혀 있으면(첫 입력 전) 조용히 지나간다.
+ */
+function staticBurst(delay: number, dur: number, volume: number, thump = false) {
+  const ctx = audioContext();
+  if (ctx.state !== "running") return;
+  const at = ctx.currentTime + delay;
+  const len = Math.ceil(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  // 30ms 덩어리마다 켜고 끄고 세기를 바꿔 신호가 끊기는 느낌을 낸다
+  const chunk = Math.floor(ctx.sampleRate * 0.03);
+  let gain = 1;
+  for (let i = 0; i < len; i++) {
+    if (i % chunk === 0) gain = Math.random() < 0.2 ? 0.08 : 0.5 + Math.random() * 0.5;
+    data[i] = (Math.random() * 2 - 1) * gain;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const band = ctx.createBiquadFilter();
+  band.type = "bandpass";
+  band.frequency.value = 2400;
+  band.Q.value = 0.6;
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(volume, at);
+  env.gain.setValueAtTime(volume, at + dur * 0.8);
+  env.gain.linearRampToValueAtTime(0, at + dur);
+  src.connect(band).connect(env).connect(output());
+  src.onended = () => env.disconnect();
+  src.start(at);
+  if (thump) {
+    const osc = ctx.createOscillator();
+    osc.frequency.setValueAtTime(90, at);
+    osc.frequency.exponentialRampToValueAtTime(35, at + 0.4);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.9, at);
+    g.gain.exponentialRampToValueAtTime(0.001, at + 0.45);
+    osc.connect(g).connect(output());
+    osc.onended = () => g.disconnect();
+    osc.start(at);
+    osc.stop(at + 0.5);
+  }
 }
 
 /**
