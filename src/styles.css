@@ -161,8 +161,8 @@
 }
 
 /* ---------------------------------------------------------------- 상단 시각
- * 레퍼런스: CCTV·DVR 녹화 표시(REC + 고정폭 시각), FNaF의 상시 시계 + 밤 시작 카드, Chilla's Art·Fears to Fathom의 장 전환 문구.
- * 늘 보이는 것은 한 줄(REC · 시각 · 지금 있는 곳 · 장 번호)만, 장 이름은 바뀔 때 가운데 타이틀 카드로 잠깐 */
+ * 레퍼런스: CCTV·DVR 녹화 표시(REC + 고정폭 시각), FNaF의 상시 시계.
+ * 늘 보이는 것은 한 줄(REC · 시각 · 지금 있는 곳)만. 장(chapter)은 화면에 내보내지 않는다 */
 .hud {
   position: absolute;
   top: 0;
@@ -239,14 +239,6 @@
   }
 }
 
-/* 장 번호: 오른쪽 끝에 작게 (DVR 채널 표시처럼) */
-.hud-chapter {
-  margin-left: auto;
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  color: rgb(233 228 207 / 0.5);
-}
-
 @media (max-width: 600px) {
   .hud {
     flex-wrap: wrap;
@@ -268,60 +260,6 @@
 
   .where::before {
     content: none;
-  }
-}
-
-/* 장 타이틀 카드: 새 장이 시작될 때 가운데에 0.6초 페이드인 · 2초 · 0.8초 페이드아웃 (App.tsx CHAPTER_CARD_MS) */
-.chapter-card {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 12px;
-  padding: 0 24px;
-  background: radial-gradient(ellipse at center, rgb(11 26 28 / 0.75), rgb(11 26 28 / 0.35) 70%);
-  pointer-events: none;
-  font-family: var(--retro-font);
-  text-align: center;
-  text-shadow: var(--sub-shadow);
-  animation: chapter-card 3.4s ease-in-out both;
-}
-
-.chapter-no {
-  font-size: 14px;
-  letter-spacing: 0.3em;
-  color: var(--lamp);
-}
-
-.chapter-rule {
-  width: 40px;
-  height: 1px;
-  background: var(--lamp);
-}
-
-.chapter-name {
-  font-size: 32px;
-  color: var(--sub-ink);
-}
-
-@media (max-width: 600px) {
-  .chapter-name {
-    font-size: 24px;
-  }
-}
-
-@keyframes chapter-card {
-  0% {
-    opacity: 0;
-  }
-  18%,
-  76% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
   }
 }
 
