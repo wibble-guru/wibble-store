@@ -48,6 +48,9 @@ function walk(state: GameState) {
 
 function record(s: GameState) {
   total++;
+  // 타이틀·진행 표시의 「선택 8번」(App.tsx QUESTION_COUNT)과 같아야 한다
+  const asked = s.picks.filter((p) => p.main).length;
+  if (asked !== 8) errors.push(`점수가 붙은 선택이 ${asked}번인 경로가 있음 (8번이어야 함)`);
   const t = decideType(s.scores, s.picks, TYPES);
   typeCount.set(t.name, (typeCount.get(t.name) ?? 0) + 1);
   endingCount.set(s.ending ?? "?", (endingCount.get(s.ending ?? "?") ?? 0) + 1);

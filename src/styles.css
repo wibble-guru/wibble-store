@@ -239,6 +239,47 @@
   }
 }
 
+/* 오른쪽: 선택 진행(n/8)과 자동 넘기기 */
+.hud-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.progress {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--sub-ink);
+}
+
+.progress-label {
+  font-size: 12px;
+  color: rgb(233 228 207 / 0.6);
+}
+
+.auto-toggle {
+  pointer-events: auto;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--btn-rim);
+  border-radius: 2px;
+  background: var(--btn-bg);
+  color: rgb(233 228 207 / 0.7);
+  font: 400 12px / 1 var(--retro-font);
+  letter-spacing: 0.04em;
+}
+
+.auto-toggle.on {
+  border-color: var(--lamp);
+  color: var(--lamp);
+}
+
+.auto-toggle:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: 2px;
+}
+
 @media (max-width: 600px) {
   .hud {
     flex-wrap: wrap;
@@ -660,6 +701,16 @@
   overflow-y: auto;
 }
 
+.q-no {
+  margin-right: 8px;
+  padding: 1px 6px;
+  border: 1px solid rgb(232 211 74 / 0.5);
+  border-radius: 2px;
+  font-size: 12px;
+  color: var(--lamp);
+  vertical-align: 1px;
+}
+
 .prompt {
   margin: 0 8px;
   font-size: 13px;
@@ -791,6 +842,40 @@
   font-size: 13px;
   font-family: var(--retro-font);
   color: #8f8a85;
+}
+
+/* 타이틀: 짧은 훅 + 몇 번 고르고 얼마나 걸리는지 (심리테스트 시작 화면처럼 숫자로) */
+.title-sub {
+  margin: -4px 0 0;
+  font-size: 14px;
+  letter-spacing: 0.3em;
+  color: rgb(233 228 207 / 0.7);
+}
+
+.title-hook {
+  margin: 14px 0 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--sub-ink);
+  text-shadow: var(--sub-shadow);
+}
+
+.title-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.title-meta li {
+  padding: 4px 9px;
+  border: 1px solid rgb(232 211 74 / 0.35);
+  border-radius: 2px;
+  font-size: 12px;
+  color: rgb(232 211 74 / 0.9);
 }
 
 /* 상자 없는 픽셀체 항목 (근무 시작·다시 하기): 선택지와 같은 언어 */
