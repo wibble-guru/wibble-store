@@ -42,7 +42,7 @@ import { ResultReport } from "./view/ResultReport";
 import { preloadImage } from "./view/preloadImage";
 import outsideClosedArt from "./assets/store/outside_doorClosed.webp";
 import outsideOpenArt from "./assets/store/outside_doorOpen.webp";
-import { PanoramaView, fxArt, preloadBackdrops, preloadDoorArt, preloadFx } from "./view/PanoramaView";
+import { PanoramaView, type SpotKey, fxArt, preloadBackdrops, preloadDoorArt, preloadFx } from "./view/PanoramaView";
 import { stopAllAudio } from "./audio";
 import { setAmbience, stopAmbience } from "./amb";
 import { setListenerYaw, setSpatialCentered } from "./spatial";
@@ -79,7 +79,7 @@ export function App() {
   // 매장 화면의 근무 일지(수칙 용지)를 눌렀을 때 (Play가 수칙을 펼칠 수 있을 때만)
   const [onMemo, setOnMemo] = useState<(() => void) | null>(null);
   // 플레이어가 직접 찾아 눌러야 하는 물건 (seek 큐)
-  const [seek, setSeek] = useState<"memo" | null>(null);
+  const [seek, setSeek] = useState<SpotKey | null>(null);
   // 자동문이 열려 있는지 (door 큐). 열려 있으면 매장 화면에 문이 열린 그림을 겹친다. 진행이 끝나면 닫힌다
   const [doorOpen, setDoorOpen] = useState(false);
   // door: "close"는 그 줄의 문 소리가 끝날 때 닫는다. 그 사이 다른 door 큐가 오면 앞의 닫기는 버린다
@@ -258,7 +258,7 @@ function Play({
   /** 매장 화면의 근무 일지(수칙 용지)를 눌렀을 때 할 일. null = 지금은 못 누름 */
   onMemo: (fn: (() => void) | null) => void;
   /** seek 큐: 플레이어가 직접 찾아 눌러야 하는 물건. null이면 없음 */
-  onSeek: (spot: "memo" | null) => void;
+  onSeek: (spot: SpotKey | null) => void;
   /** door 큐로 자동문이 열리고(true) 닫힐 때(false). 매장 화면의 문 그림을 바꾼다 */
   /** 자동문 그림을 연다/닫는다. until이 있으면 그것이 풀릴 때(문 소리 끝) 닫는다 */
   onDoor: (open: boolean, until?: Promise<unknown>) => void;
@@ -503,12 +503,15 @@ function Play({
     };
   }, [node.id, lineIdx, entering]);
   const waiting = entering || listening;
-  // seek 큐: 플레이어가 직접 시선을 돌려 그 물건(수칙 용지)을 눌러 펼칠 때까지 이 줄에서 멈춘다. 펼치면 다음 줄로
-  const seeking = !waiting && !!beats[lineIdx]?.cues.some((c) => "seek" in c);
+  // seek 큐: 플레이어가 직접 시선을 돌려 그 물건(수칙 용지·CCTV 모니터)을 눌러 열 때까지 이 줄에서 멈춘다. 열면 다음 줄로
+  let seekCue: "memo" | "cctv" | null = null;
+  if (!waiting) for (const c of beats[lineIdx]?.cues ?? []) if ("seek" in c) seekCue = c.seek;
+  const seeking = !!seekCue;
+  const found = seekCue === "memo" ? memoOpen : seekCue === "cctv" ? cctvOpen : false;
   useEffect(() => {
-    onSeek(seeking && !memoOpen ? "memo" : null);
-    if (seeking && memoOpen) next();
-  }, [seeking, memoOpen]);
+    onSeek(seekCue && !found ? (seekCue === "cctv" ? "monitor" : "memo") : null);
+    if (seekCue && found) next();
+  }, [seekCue, found]);
   useEffect(() => () => onSeek(null), []);
   // 매장 화면 위 연출: 앞 장면들에서 이어진 것(fxBase)에 이 장면의 지금 줄까지 fx 큐를 더한다.
   // 새 장(chapter)이 시작되면 비우고 시작한다. 줄이 아직 숨어 있는 동안(intro·wait 소리)은 그 줄의 큐를 미룬다

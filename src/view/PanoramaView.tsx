@@ -30,7 +30,7 @@ type Props = {
   onMemo?: () => void;
   /** 자동문이 열려 있음 (door 큐). 문 자리에 열린 문 그림(props/door-open.webp)을 겹치고, 바뀔 때 DISSOLVE_MS 동안 겹쳐 넘어간다 */
   doorOpen?: boolean;
-  /** 플레이어가 직접 찾아 눌러야 하는 물건 (seek 큐). 화면 밖에 있으면 그쪽 화살표가 깜박여 시선을 돌리도록 이끈다 */
+  /** 플레이어가 직접 찾아 눌러야 하는 물건 (seek 큐). 화면 밖에 있으면 그쪽 가장자리에 힌트를 띄워 시선을 돌리도록 이끈다 */
   seek?: SpotKey | null;
 };
 
@@ -157,7 +157,7 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
   // 화면 안에 보이는 물건들 ("monitor memo"처럼, 테두리 빛·버튼). 위치는 draw마다 ref로 직접 옮기고, 이 값은 바뀔 때만 다시 그린다
   const [inView, setInView] = useState("");
   const [edges, setEdges] = useState({ start: false, end: false });
-  // seek 물건이 화면 밖에 있을 때 그쪽 방향 (화살표 깜박임)
+  // seek 물건이 화면 밖에 있을 때 그쪽 방향 (가장자리 힌트)
   const [seekDir, setSeekDir] = useState<-1 | 0 | 1>(0);
   const seekRef = useRef(seek);
   seekRef.current = seek;
@@ -447,11 +447,27 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
     setHover(null);
   }, [usable, seek, placeSpots]);
 
+  // 화살표 버튼이 없으므로 키보드는 ←·→ 로 한 칸씩 돌아본다 (글자 입력칸 안·조합키는 건드리지 않는다)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      stepRef.current(e.key === "ArrowRight" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   // 장면이 바뀌면 그 방향으로
   useEffect(() => {
     if (glRef.current) animateTo(lookDeg * DEG);
   }, [lookDeg, animateTo]);
 
+  const stepRef = useRef(step);
+  stepRef.current = step;
   function step(dir: -1 | 1) {
     const s = stops();
     const yaw = yawRef.current;
@@ -551,12 +567,12 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
           </button>,
         ];
       })}
-      <button className={`look look-prev${seekDir < 0 ? " nudge" : ""}`} aria-label="왼쪽 보기" disabled={edges.start} onClick={() => step(-1)}>
-        ‹
-      </button>
-      <button className={`look look-next${seekDir > 0 ? " nudge" : ""}`} aria-label="오른쪽 보기" disabled={edges.end} onClick={() => step(1)}>
-        ›
-      </button>
+      {/* seek 큐: 찾아야 할 물건이 있는 쪽 가장자리에 띄우는 힌트. 누르는 것은 그 아래 가장자리 영역이 받는다 */}
+      {seekDir !== 0 && (
+        <p className={`edge-hint ${seekDir > 0 ? "next" : "prev"}`} role="status">
+          {seekDir > 0 ? "오른쪽을 눌러 돌아보기 ›" : "‹ 왼쪽을 눌러 돌아보기"}
+        </p>
+      )}
     </div>
   );
 }
