@@ -35,6 +35,7 @@ import {
   type Speaker,
 } from "./game/media";
 import { NODES, START, TYPES } from "./game/script";
+import { SHARE, SHARE_INTRO } from "./game/share";
 import { CctvMonitor, preloadIdleCctv, preloadShots } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
 import { PhoneScreen, preloadPhotos } from "./view/PhoneScreen";
@@ -132,7 +133,17 @@ export function App() {
   function continueFromResult() {
     if (phase.kind !== "result" || phase.sent) return;
     const { type } = phase;
-    const sent = game.sendResult(type.id, { title: type.name, summary: type.summary });
+    const share = SHARE[type.id];
+    const match = (id: PersonalityType["id"]) => ({ label: Object.values(TYPES).find((t) => t.id === id)?.name ?? "", emoji: SHARE[id].emoji });
+    const sent = game.sendResult(type.id, {
+      title: type.name,
+      summary: type.summary,
+      intro: SHARE_INTRO,
+      emoji: share.emoji,
+      hashtags: share.hashtags,
+      goodMatch: match(share.good),
+      badMatch: match(share.bad),
+    });
     if (sent) setPhase({ ...phase, sent });
     else restart();
   }
