@@ -78,6 +78,8 @@ export function App() {
   const [onMonitor, setOnMonitor] = useState<(() => void) | null>(null);
   // 매장 화면의 근무 일지(수칙 용지)를 눌렀을 때 (Play가 수칙을 펼칠 수 있을 때만)
   const [onMemo, setOnMemo] = useState<(() => void) | null>(null);
+  // 플레이어가 직접 찾아 눌러야 하는 물건 (seek 큐)
+  const [seek, setSeek] = useState<"memo" | null>(null);
   // 자동문이 열려 있는지 (door 큐). 열려 있으면 매장 화면에 문이 열린 그림을 겹친다. 진행이 끝나면 닫힌다
   const [doorOpen, setDoorOpen] = useState(false);
   // door: "close"는 그 줄의 문 소리가 끝날 때 닫는다. 그 사이 다른 door 큐가 오면 앞의 닫기는 버린다
@@ -153,6 +155,7 @@ export function App() {
           onYaw={setListenerYaw}
           onMonitor={onMonitor ?? undefined}
           onMemo={onMemo ?? undefined}
+          seek={seek}
           doorOpen={doorOpen || doorPeek > 0}
         />
       )}
@@ -184,6 +187,7 @@ export function App() {
           onFx={setFx}
           onMonitor={(fn) => setOnMonitor(() => fn)}
           onMemo={(fn) => setOnMemo(() => fn)}
+          onSeek={setSeek}
           onDoor={setDoor}
           onDoorPeek={peekDoor}
           doorShown={doorOpen || doorPeek > 0}
@@ -239,6 +243,7 @@ function Play({
   onFx,
   onMonitor,
   onMemo,
+  onSeek,
   onDoor,
   onDoorPeek,
   doorShown,
@@ -252,6 +257,8 @@ function Play({
   onMonitor: (fn: (() => void) | null) => void;
   /** 매장 화면의 근무 일지(수칙 용지)를 눌렀을 때 할 일. null = 지금은 못 누름 */
   onMemo: (fn: (() => void) | null) => void;
+  /** seek 큐: 플레이어가 직접 찾아 눌러야 하는 물건. null이면 없음 */
+  onSeek: (spot: "memo" | null) => void;
   /** door 큐로 자동문이 열리고(true) 닫힐 때(false). 매장 화면의 문 그림을 바꾼다 */
   /** 자동문 그림을 연다/닫는다. until이 있으면 그것이 풀릴 때(문 소리 끝) 닫는다 */
   onDoor: (open: boolean, until?: Promise<unknown>) => void;
@@ -496,6 +503,13 @@ function Play({
     };
   }, [node.id, lineIdx, entering]);
   const waiting = entering || listening;
+  // seek 큐: 플레이어가 직접 시선을 돌려 그 물건(수칙 용지)을 눌러 펼칠 때까지 이 줄에서 멈춘다. 펼치면 다음 줄로
+  const seeking = !waiting && !!beats[lineIdx]?.cues.some((c) => "seek" in c);
+  useEffect(() => {
+    onSeek(seeking && !memoOpen ? "memo" : null);
+    if (seeking && memoOpen) next();
+  }, [seeking, memoOpen]);
+  useEffect(() => () => onSeek(null), []);
   // 매장 화면 위 연출: 앞 장면들에서 이어진 것(fxBase)에 이 장면의 지금 줄까지 fx 큐를 더한다.
   // 새 장(chapter)이 시작되면 비우고 시작한다. 줄이 아직 숨어 있는 동안(intro·wait 소리)은 그 줄의 큐를 미룬다
   const [fxBase, setFxBase] = useState<readonly FxId[]>([]);
@@ -532,7 +546,11 @@ function Play({
   }
 
   function advance() {
-    if (waiting) return;
+    if (waiting || seeking) return;
+    next();
+  }
+
+  function next() {
     if (!done) return setLineIdx((i) => i + 1);
     if (node.question) return;
     const state = enterNode(game, node);
@@ -633,10 +651,12 @@ function Play({
           <button className="lines" onClick={advance} aria-label="다음">
             {shown.map((b, i) => {
               const who = chatOf(b)?.who;
-              const cont = i > 0 && !!who && chatOf(shown[i - 1])?.who === who;
+              const says = talkOf(b);
+              const cont =
+                i > 0 && ((!!who && chatOf(shown[i - 1])?.who === who) || (!!says && talkOf(shown[i - 1]) === says));
               return <Line key={`${node.id}-${shownFrom + i}`} beat={b} cont={cont} current={i === shown.length - 1} />;
             })}
-            {!waiting && (
+            {!waiting && !seeking && (
               <span className="more" aria-hidden="true">
                 ■
               </span>
@@ -817,8 +837,8 @@ type Chat = { who: ChatWho; bubbles: string[]; time?: string };
 const CARD_RE = /^\[([^\]]+)\]\n?([\s\S]*)$/;
 
 /**
- * 이 대사를 말풍선으로 그릴지와 그 화자·말풍선들. Line 과 대사창의 연속 화자 판정이 같이 쓴다.
- * 메시지 카드("[점장님]\n\"줄1\"\n\"줄2\"")는 줄마다 말풍선 하나, who 큐 대사는 문자열 하나가 말풍선 하나
+ * 이 대사를 카카오톡 말풍선으로 그릴지와 그 화자·말풍선들. Line 과 대사창의 연속 화자 판정이 같이 쓴다.
+ * 메신저 카드("[점장님]\n\"줄1\"\n\"줄2\"")만 말풍선이고 줄마다 말풍선 하나. 마주 보고 하는 말(who 큐)은 talkOf
  */
 function chatOf(beat: Beat | undefined): Chat | undefined {
   if (!beat) return undefined;
@@ -831,9 +851,18 @@ function chatOf(beat: Beat | undefined): Chat | undefined {
     // 본문 없는 메신저 카드는 프로필만 덩그러니 남지 않게 문서 카드로
     return bubbles.length ? { who, bubbles, time: label[2] } : undefined;
   }
-  for (const c of beat.cues) if ("who" in c) return { who: c.who, bubbles: [unquote(beat.text)] };
   return undefined;
 }
+
+/** 마주 보고 하는 말(who 큐)의 화자. 메신저가 아니라 대화로 (이름표 + 대사) */
+function talkOf(beat: Beat | undefined): Speaker | undefined {
+  if (!beat || CARD_RE.test(beat.text)) return undefined;
+  for (const c of beat.cues) if ("who" in c) return c.who;
+  return undefined;
+}
+
+/** 대화 이름표 */
+const TALK_NAMES: Record<Speaker, string> = { manager: "점장", player: "나", guest: "손님" };
 
 /** 대사창에 한 번에 보이는 줄 수 예산 (지문·문서 카드 1, 말풍선 beat 는 말풍선 개수) */
 const SHOWN_BUDGET = 4;
@@ -855,8 +884,8 @@ function kakaoTime(hhmm: string): string {
 }
 
 /**
- * 대사 한 줄. 사람의 말(who 큐·메신저 카드)은 카카오톡식 말풍선, 그 밖의 대괄호 줄은 문서 카드, 나머지는 지문.
- * cont: 바로 앞에 보이는 줄과 같은 화자라 프로필·이름·꼬리를 떼고 이어 붙인다
+ * 대사 한 줄. 메신저 카드는 카카오톡식 말풍선, 마주 보고 하는 말(who 큐)은 이름표 + 대사, 그 밖의 대괄호 줄은 문서 카드, 나머지는 지문.
+ * cont: 바로 앞에 보이는 줄과 같은 화자라 프로필·이름·꼬리(대화는 이름표)를 떼고 이어 붙인다
  */
 function Line({ beat, cont, current }: { beat: Beat | undefined; cont: boolean; current: boolean }) {
   const text = beat?.text ?? "";
@@ -877,6 +906,15 @@ function Line({ beat, cont, current }: { beat: Beat | undefined; cont: boolean; 
             </span>
           ))}
         </span>
+      </span>
+    );
+  }
+  const says = talkOf(beat);
+  if (says) {
+    return (
+      <span className={`line talk${cont ? " cont" : ""}${current ? " current" : ""}`} data-who={says}>
+        {cont ? <span className="sr-only">{TALK_NAMES[says]}: </span> : <span className="talk-name">{TALK_NAMES[says]}</span>}
+        <span className="talk-text">{text}</span>
       </span>
     );
   }

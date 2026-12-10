@@ -118,6 +118,50 @@
   right: 12px;
 }
 
+/* 화면 좌우 끝(PanoramaView EDGE_TAP)을 눌러도 그쪽으로 돌아본다: 마우스가 올라가면 손가락 모양 + 그쪽 화살표를 밝게 */
+.pano.edge-prev,
+.pano.edge-next {
+  cursor: pointer;
+}
+
+.pano.edge-prev .look-prev,
+.pano.edge-next .look-next {
+  border-color: var(--lamp);
+  color: var(--lamp);
+}
+
+/* seek 큐: 찾아야 할 물건이 있는 쪽 화살표가 깜박이며 시선을 돌리도록 이끈다 */
+.look.nudge {
+  border-color: var(--lamp);
+  color: var(--lamp);
+  animation: look-nudge 1.1s ease-in-out infinite;
+}
+
+@keyframes look-nudge {
+  50% {
+    box-shadow: 0 0 14px 3px rgb(232 211 74 / 0.45);
+    translate: 3px 0;
+  }
+}
+
+.look-prev.nudge {
+  animation-name: look-nudge-prev;
+}
+
+@keyframes look-nudge-prev {
+  50% {
+    box-shadow: 0 0 14px 3px rgb(232 211 74 / 0.45);
+    translate: -3px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .look.nudge {
+    animation: none;
+    box-shadow: 0 0 14px 3px rgb(232 211 74 / 0.45);
+  }
+}
+
 /* ---------------------------------------------------------------- 상단 시각 */
 .hud {
   position: absolute;
@@ -250,7 +294,40 @@
   }
 }
 
-/* ---- 말풍선: 사람의 말(대면·통화·메신저)은 전부 카카오톡 채팅방식으로.
+/* ---- 대화: 마주 보고 하는 말(who 큐)은 이름표 + 대사. 이름 색은 말풍선 이름과 같다 (점장 = 호박색, 손님 = 연보라, 나 = 크림색) */
+.line.talk {
+  display: grid;
+  gap: 2px;
+}
+
+.talk-name {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: #e9e4cf;
+}
+
+.line.talk[data-who="manager"] .talk-name {
+  color: #f0c27a;
+}
+
+.line.talk[data-who="guest"] .talk-name {
+  color: #c9b3ee;
+}
+
+/* 같은 사람이 이어 말하면 이름표를 떼고 붙인다 */
+.line.talk.cont {
+  margin-top: -4px;
+}
+
+/* 메신저 말풍선과 그 밖의 줄(대화·지문·문서) 사이는 넉넉히 띄워 서로 다른 것으로 읽히게 */
+.line.chat + .line:not(.chat),
+.line:not(.chat) + .line.chat {
+  margin-top: 14px;
+}
+
+/* ---- 말풍선: 메신저(카카오톡) 메시지만 채팅방식으로.
  * 상대는 왼쪽(프로필·이름·흰 말풍선), 나는 오른쪽(노란 말풍선). 어두운 판 위에 바로 올린다 */
 .line.chat {
   display: flex;
