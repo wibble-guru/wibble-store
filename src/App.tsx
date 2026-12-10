@@ -176,10 +176,21 @@ export function App() {
           <section className="title">
             <p className="eyebrow">WIBBLE NIGHT SHIFT</p>
             <h1>심야 편의점</h1>
-            <p className="hint">마지막 손님</p>
+            <p className="title-sub">마지막 손님</p>
+            <p className="title-hook">
+              새벽 2시, 혼자 남은 편의점.
+              <br />
+              이상한 일이 생기면 당신은 무엇부터 할까?
+            </p>
+            <ul className="title-meta" aria-label="테스트 안내">
+              <li>선택 {QUESTION_COUNT}번</li>
+              <li>약 {PLAY_MINUTES}분</li>
+              <li>소리를 켜면 더 무서워요</li>
+            </ul>
             <button className="primary" onClick={() => setPhase({ kind: "play" })}>
               근무 시작
             </button>
+            <p className="hint">선택으로 알아보는 나의 위기 대처 유형 · 16가지</p>
           </section>
         </div>
       )}
@@ -214,6 +225,24 @@ export function App() {
       {host && !host.embedded && <WibbleDevBadge host={host} />}
     </main>
   );
+}
+
+/** 한 판에 하는 선택 수 (진실 공개 선택 제외. scripts/coverage.ts가 모든 경로에서 확인한다) */
+const QUESTION_COUNT = 8;
+/** 타이틀에 적는 예상 소요 시간(분). 한 판 약 260줄 기준 */
+const PLAY_MINUTES = 8;
+
+/** 자동 넘기기: 켜 둔 상태를 기억하는 키와 한 줄을 보여 주는 시간 (기본 + 글자당, 최대) */
+const AUTO_KEY = "store:auto";
+const AUTO_BASE_MS = 900;
+const AUTO_PER_CHAR_MS = 45;
+const AUTO_MAX_MS = 4500;
+function readAuto() {
+  try {
+    return localStorage.getItem(AUTO_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 
 /** turn 큐: 돌아봐야 하는 방향(도)과 다 돌아봤을 때 부를 것 */
@@ -571,6 +600,27 @@ function Play({
     setLineIdx(0);
   }
 
+  // 선택 진행: 점수가 붙은 선택(진실 공개 선택은 빼고)을 몇 번 했는지
+  const answered = game.picks.filter((p) => p.main).length;
+  // 자동 넘기기: 켜 두면 줄을 읽을 만큼 기다렸다가 저절로 넘긴다. 선택지·찾기(seek·turn)·소리 대기에서는 멈춘다
+  const [auto, setAutoState] = useState(() => readAuto());
+  const setAuto = (on: boolean) => {
+    setAutoState(on);
+    try {
+      localStorage.setItem(AUTO_KEY, on ? "1" : "0");
+    } catch {
+      // 저장이 막혀 있으면 이번 판에서만 켠다
+    }
+  };
+  const advanceRef = useRef(() => {});
+  advanceRef.current = () => advance();
+  useEffect(() => {
+    if (!auto || waiting || seeking || asking) return;
+    const text = beats[lineIdx]?.text ?? "";
+    const t = window.setTimeout(() => advanceRef.current(), Math.min(AUTO_MAX_MS, AUTO_BASE_MS + text.length * AUTO_PER_CHAR_MS));
+    return () => window.clearTimeout(t);
+  }, [auto, node.id, lineIdx, waiting, seeking, asking]);
+
   function advance() {
     if (waiting || seeking) return;
     next();
@@ -672,6 +722,20 @@ function Play({
         <span className="where" key={node.title}>
           {node.title}
         </span>
+        <span className="hud-right">
+          <span className="progress" aria-label={`선택 ${answered}/${QUESTION_COUNT}`}>
+            <span className="progress-label">선택</span> {answered}/{QUESTION_COUNT}
+          </span>
+          <button
+            type="button"
+            className={`auto-toggle${auto ? " on" : ""}`}
+            aria-pressed={auto}
+            data-native-keys
+            onClick={() => setAuto(!auto)}
+          >
+            자동 ▶▶
+          </button>
+        </span>
       </header>
 
       {import.meta.env.DEV && (
@@ -703,7 +767,17 @@ function Play({
             <div className="lines static">
               <Line beat={beats[beats.length - 1]} cont={false} current={false} />
             </div>
-            {node.question!.prompt && <p className="prompt">{node.question!.prompt}</p>}
+            {node.question!.choices.some((c) => c.score) && (
+              <p className="prompt">
+                <span className="q-no">
+                  {answered + 1}/{QUESTION_COUNT}
+                </span>
+                {node.question!.prompt}
+              </p>
+            )}
+            {!node.question!.choices.some((c) => c.score) && node.question!.prompt && (
+              <p className="prompt">{node.question!.prompt}</p>
+            )}
             <div className="choices">
               {/* 표시 번호는 누르는 숫자키(1~4)와 같다. 대본의 A~D 키는 점수·분기에만 쓴다 */}
               {node.question!.choices.map((c, i) => (
