@@ -216,32 +216,6 @@ export function App() {
   );
 }
 
-/** "CHAPTER 01. 사소한 이상현상" → { no: "01", name: "사소한 이상현상" }. 형식이 다르면 null */
-function chapterParts(chapter: string): { no: string; name: string } | null {
-  const m = /^CHAPTER\s+(\d+)\.?\s*(.*)$/.exec(chapter);
-  return m ? { no: m[1], name: m[2] } : null;
-}
-
-/** 장 타이틀 카드가 떠 있는 시간 (styles.css .chapter-card 애니메이션과 맞춘다) */
-const CHAPTER_CARD_MS = 3400;
-
-/** 새 장이 시작될 때 화면 가운데에 잠깐 띄우는 타이틀 카드. 누르는 것은 막지 않는다 */
-function ChapterCard({ no, name }: { no: string; name: string }) {
-  const [on, setOn] = useState(true);
-  useEffect(() => {
-    const t = window.setTimeout(() => setOn(false), CHAPTER_CARD_MS);
-    return () => window.clearTimeout(t);
-  }, []);
-  if (!on) return null;
-  return (
-    <div className="chapter-card" role="status">
-      <span className="chapter-no">CHAPTER {no}</span>
-      <span className="chapter-rule" aria-hidden="true" />
-      <span className="chapter-name">{name}</span>
-    </div>
-  );
-}
-
 /** turn 큐: 돌아봐야 하는 방향(도)과 다 돌아봤을 때 부를 것 */
 type TurnRequest = { deg: number; done: () => void };
 
@@ -309,7 +283,6 @@ function Play({
   const [game, setGame] = useState(() => newGame(START));
   const [lineIdx, setLineIdx] = useState(0);
   const [clock, setClock] = useState("02:00");
-  const [chapter, setChapter] = useState("");
   const [place, setPlace] = useState<Place>("inside");
   // 매장 밖 장면에서는 매장 안 각도가 맞지 않으므로 좌우 위치 없이 가운데로
   useEffect(() => {
@@ -588,7 +561,6 @@ function Play({
   useEffect(() => {
     if (node.look) onLook(SPOTS[node.look]);
     if (node.time) setClock(node.time);
-    if (node.chapter) setChapter(node.chapter);
     if (node.place) setPlace(node.place);
   }, [node, onLook]);
 
@@ -684,7 +656,7 @@ function Play({
         </div>
       )}
 
-      {/* 상단: CCTV 녹화 표시처럼 REC + 시각 / 지금 있는 곳. 장은 오른쪽에 작게, 바뀔 때는 가운데 타이틀 카드로 */}
+      {/* 상단: CCTV 녹화 표시처럼 REC + 시각 / 지금 있는 곳 */}
       <header className="hud">
         <span className="rec" aria-hidden="true">
           REC
@@ -700,9 +672,7 @@ function Play({
         <span className="where" key={node.title}>
           {node.title}
         </span>
-        {chapterParts(chapter) && <span className="hud-chapter">CH.{chapterParts(chapter)!.no}</span>}
       </header>
-      {chapterParts(chapter) && <ChapterCard key={chapter} {...chapterParts(chapter)!} />}
 
       {import.meta.env.DEV && (
         <CueDebug
