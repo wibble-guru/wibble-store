@@ -355,6 +355,8 @@ export type Speaker = keyof typeof SPEAKERS;
  *   · 매장 안에서 계산대 오른쪽(CCTV 모니터 왼쪽)의 근무 일지를 누르거나 「근무 수칙 보기」로 언제든 다시 펼친다.
  *     이렇게 펼친 것은 다음 memo 큐·장면 전환에서 풀린다
  *   · CCTV·수칙·휴대폰 화면 중 하나가 떠 있거나 컷씬이 덮고 있으면 모니터·근무 일지를 누를 수 없다
+ * - seek: "memo": 이 줄에서 진행을 멈추고, 플레이어가 직접 시선을 돌려 계산대의 수칙 용지를 눌러 펼쳐야 다음 줄로 넘어간다.
+ *   용지가 화면 밖이면 그쪽 화살표가 깜박인다. 펼친 용지는 다음 memo 큐(보통 { memo: false })까지 펼쳐져 있다
  * - who: 바로 다음 대사를 말하는 사람. 대사창에 이름표로 붙는다
  * - ink: 바로 다음 대사를 손글씨 색으로 보여 준다 (red = 빨간 볼펜)
  * - door: 출입문이 열리고 닫힌다. 문 소리와 문 너머 바깥 빗소리를 크로스페이드로 묶어 낸다 (src/door.ts).
@@ -391,6 +393,7 @@ export type Cue =
   | { amb: AmbId }
   | { photo: PhotoId | null; hold?: number | "scene" }
   | { memo: boolean }
+  | { seek: "memo" }
   | { who: Speaker }
   | { ink: "red" }
   | { door: "open" | "close" }

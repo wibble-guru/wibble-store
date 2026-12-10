@@ -30,6 +30,8 @@ type Props = {
   onMemo?: () => void;
   /** 자동문이 열려 있음 (door 큐). 문 자리에 열린 문 그림(props/door-open.webp)을 겹치고, 바뀔 때 DISSOLVE_MS 동안 겹쳐 넘어간다 */
   doorOpen?: boolean;
+  /** 플레이어가 직접 찾아 눌러야 하는 물건 (seek 큐). 화면 밖에 있으면 그쪽 화살표가 깜박여 시선을 돌리도록 이끈다 */
+  seek?: SpotKey | null;
 };
 
 /** 매장 화면에서 누를 수 있는 물건: 파노라마 위 자리와 키보드용 버튼 이름 */
@@ -37,7 +39,7 @@ const SPOTS = {
   monitor: { ...MONITOR, label: "CCTV 보기" },
   memo: { ...MEMO, label: "근무 수칙 보기" },
 } as const;
-type SpotKey = keyof typeof SPOTS;
+export type SpotKey = keyof typeof SPOTS;
 const SPOT_KEYS = Object.keys(SPOTS) as SpotKey[];
 
 type GL = {
@@ -121,12 +123,14 @@ function compose(base: HTMLImageElement, layers: HTMLImageElement[]): HTMLImageE
 const DEG = Math.PI / 180;
 /** 이만큼(CSS px) 안에서 떼면 드래그가 아니라 누른 것 */
 const TAP_PX = 8;
+/** 화면 좌우 끝에서 이 비율 안쪽을 누르면 그쪽으로 시선을 돌린다 */
+const EDGE_TAP = 0.16;
 const inRect = (r: { x0: number; x1: number; y0: number; y1: number }, x: number, y: number) =>
   x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** 계산대 뒤에서 본 매장. 원통형 파노라마를 원근 보정해서 그린다 */
-export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, onYaw, onMonitor, onMemo, doorOpen }: Props) {
+export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, onYaw, onMonitor, onMemo, doorOpen, seek }: Props) {
   const src = (backdrop && backdropUrl(backdrop)) || panoUrl;
   // 소품, 열린 문, 그 위에 그림이 있는 연출만 FX 목록 순서대로 (뒤에 있는 것이 위)
   const layers = [
@@ -153,6 +157,10 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
   // 화면 안에 보이는 물건들 ("monitor memo"처럼, 테두리 빛·버튼). 위치는 draw마다 ref로 직접 옮기고, 이 값은 바뀔 때만 다시 그린다
   const [inView, setInView] = useState("");
   const [edges, setEdges] = useState({ start: false, end: false });
+  // seek 물건이 화면 밖에 있을 때 그쪽 방향 (화살표 깜박임)
+  const [seekDir, setSeekDir] = useState<-1 | 0 | 1>(0);
+  const seekRef = useRef(seek);
+  seekRef.current = seek;
   const [fallback, setFallback] = useState(false);
 
   const geom = useCallback(() => {
@@ -205,6 +213,13 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
       Object.assign(btn.style, { left: `${Math.min(cssW - 64, Math.max(64, cx))}px`, top: `${r.y0 / k - 8}px` });
     }
     setInView(seen.join(" "));
+    const want = seekRef.current;
+    if (!want || !actionsRef.current[want] || seen.includes(want)) setSeekDir(0);
+    else {
+      const r = SPOTS[want].screen;
+      const lon = PANO.uMin + ((r.x0 + r.x1) / 2 / PANO_PX.w) * (PANO.uMax - PANO.uMin);
+      setSeekDir(lon > yawRef.current ? 1 : -1);
+    }
   }, [geom, panini]);
 
   /** 화면 위 한 점(clientX·Y)에 있는 누를 수 있는 물건. 셰이더(FRAG)와 같은 수식으로 파노라마 좌표를 구해 hit 안인지 본다 */
@@ -220,6 +235,24 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
     },
     [geom, panini],
   );
+
+  /** 화면 위 한 점이 좌우 끝 이동 자리면 그 방향 (더 갈 수 없는 쪽은 0) */
+  const edgeAt = (clientX: number): -1 | 0 | 1 => {
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (!rect?.width) return 0;
+    const x = (clientX - rect.left) / rect.width;
+    if (x > 1 - EDGE_TAP && !edgesRef.current.end) return 1;
+    if (x < EDGE_TAP && !edgesRef.current.start) return -1;
+    return 0;
+  };
+  const edgesRef = useRef(edges);
+  edgesRef.current = edges;
+
+  /** 마우스가 좌우 끝 이동 자리 위: 손가락 모양 + 그쪽 화살표 밝게 */
+  const setEdgeHover = (dir: -1 | 0 | 1) => {
+    rootRef.current?.classList.toggle("edge-prev", dir < 0);
+    rootRef.current?.classList.toggle("edge-next", dir > 0);
+  };
 
   /** 마우스가 물건 위: 손가락 모양 + 그 물건 테두리 빛 강하게 (다시 그리지 않고 class만) */
   const setHover = (key: SpotKey | null) => {
@@ -412,7 +445,7 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
   useEffect(() => {
     placeSpots();
     setHover(null);
-  }, [usable, placeSpots]);
+  }, [usable, seek, placeSpots]);
 
   // 장면이 바뀌면 그 방향으로
   useEffect(() => {
@@ -437,11 +470,18 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
     const c = canvasRef.current;
     if (!c) return;
     if (!drag) {
-      if (e.pointerType === "mouse") setHover(hitSpot(e.clientX, e.clientY));
+      if (e.pointerType === "mouse") {
+        const key = hitSpot(e.clientX, e.clientY);
+        setHover(key);
+        setEdgeHover(key ? 0 : edgeAt(e.clientX));
+      }
       return;
     }
     drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.x, e.clientY - drag.y));
-    if (drag.moved >= TAP_PX) setHover(null);
+    if (drag.moved >= TAP_PX) {
+      setHover(null);
+      setEdgeHover(0);
+    }
     const dpr = c.width / c.getBoundingClientRect().width;
     yawRef.current = drag.yaw - ((e.clientX - drag.x) * dpr) / geom().f;
     draw();
@@ -456,6 +496,13 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
     if (key) {
       setHover(null);
       actionsRef.current[key]?.();
+      return;
+    }
+    // 물건이 아닌 좌우 끝을 누르면 그쪽으로 한 칸 돌아본다 (화살표 버튼과 같다)
+    const dir = drag.moved < TAP_PX ? edgeAt(e.clientX) : 0;
+    if (dir) {
+      setEdgeHover(0);
+      step(dir);
     }
   }
   function onPointerCancel() {
@@ -472,7 +519,10 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
-      onPointerLeave={() => setHover(null)}
+      onPointerLeave={() => {
+        setHover(null);
+        setEdgeHover(0);
+      }}
       // WebGL이 없으면 원근 보정 없이 배경으로. 연출도 같은 크기로 겹친다 (CSS는 먼저 쓴 그림이 위)
       style={fallback ? { backgroundImage: [...layers].reverse().concat(src).map((u) => `url(${u})`).join(", ") } : undefined}
     >
@@ -501,10 +551,10 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
           </button>,
         ];
       })}
-      <button className="look look-prev" aria-label="왼쪽 보기" disabled={edges.start} onClick={() => step(-1)}>
+      <button className={`look look-prev${seekDir < 0 ? " nudge" : ""}`} aria-label="왼쪽 보기" disabled={edges.start} onClick={() => step(-1)}>
         ‹
       </button>
-      <button className="look look-next" aria-label="오른쪽 보기" disabled={edges.end} onClick={() => step(1)}>
+      <button className={`look look-next${seekDir > 0 ? " nudge" : ""}`} aria-label="오른쪽 보기" disabled={edges.end} onClick={() => step(1)}>
         ›
       </button>
     </div>
