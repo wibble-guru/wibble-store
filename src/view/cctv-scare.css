@@ -1,0 +1,142 @@
+/*
+ * 얼굴이 보이는 CCTV 장면(CctvMonitor.tsx FACE)의 점프스케어.
+ * 1) 지직: 신호가 끊기고 잡음이 번쩍인다 (0 ~ 0.32초)
+ * 2) 쾅: 얼굴이 화면 가득 확 다가와 떨린다. 중간에 한 프레임 반전 (0.32 ~ 1.12초)
+ * 3) 지직: 다시 잡음과 함께 원래 거리로 튕겨 나간다 (1.12 ~ 1.6초) → 평소 화면 떨림
+ * 박자(JUMP_IN_MS·JUMP_OUT_MS)는 CctvMonitor.tsx의 잡음 소리와 맞춘다.
+ *
+ * 확대 중심은 --face-x / --face-y (그림 안 얼굴 위치, %). 그림은 background-size: cover + center 라서
+ * 16:9 칸에서는 그림 좌표 % 그대로 맞는다. 얼굴을 기준으로 키운 뒤 translate로 얼굴을 칸 가운데로 옮긴다.
+ * transform 대신 scale·translate 속성을 써서 styles.css의 feed-cut(transform)과 서로 지우지 않는다.
+ */
+
+.cam.on .feed.shot.scare {
+  --jx: calc(50% - var(--face-x, 50%));
+  --jy: calc(46% - var(--face-y, 50%));
+  transform-origin: var(--face-x, 50%) var(--face-y, 50%);
+  animation:
+    scare-jump 1.6s steps(1) forwards,
+    feed-jitter 3.2s steps(1) 1.6s infinite;
+}
+
+/* 같은 그림을 띠 모양으로 잘라 옆으로 밀어 찢어진 줄을 만든다: 들어올 때와 튕겨 나갈 때 */
+.feed.shot.scare::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  clip-path: inset(18% 0 74% 0);
+  opacity: 0;
+  pointer-events: none;
+  animation:
+    scare-tear 0.32s steps(1),
+    scare-tear 0.18s steps(1) 0.3s,
+    scare-tear 0.3s steps(1) 1.1s;
+}
+
+/* steps(1): 프레임마다 뚝뚝 끊겨 바뀐다 (부드럽게 다가가지 않고 '확' 붙는다) */
+@keyframes scare-jump {
+  0% {
+    filter: brightness(0.05);
+  }
+  6% {
+    filter: grayscale(1) contrast(2.6) brightness(2);
+    translate: -2% 0;
+  }
+  11% {
+    filter: brightness(0.12);
+    translate: 0 3%;
+  }
+  16% {
+    filter: grayscale(1) contrast(2.2) brightness(1.6);
+    translate: 1.5% -1%;
+  }
+  /* 쾅: 얼굴이 화면 가득 */
+  20% {
+    scale: 7;
+    translate: var(--jx) var(--jy);
+    filter: grayscale(0.4) contrast(1.6) brightness(1.2);
+  }
+  25% {
+    scale: 7.4;
+    translate: calc(var(--jx) + 2%) calc(var(--jy) - 1.5%);
+  }
+  30% {
+    scale: 7.1;
+    translate: calc(var(--jx) - 1.5%) calc(var(--jy) + 1%);
+  }
+  36% {
+    scale: 7.6;
+    translate: var(--jx) var(--jy);
+    filter: grayscale(0.4) contrast(1.8) brightness(1.1);
+  }
+  /* 한 프레임 반전 */
+  44% {
+    scale: 7.6;
+    translate: calc(var(--jx) + 1%) var(--jy);
+    filter: invert(1) grayscale(1) contrast(1.8);
+  }
+  47% {
+    scale: 7.3;
+    translate: var(--jx) calc(var(--jy) + 1%);
+    filter: grayscale(0.5) contrast(1.7) brightness(1.15);
+  }
+  56% {
+    scale: 7.8;
+    translate: calc(var(--jx) - 1%) calc(var(--jy) - 1%);
+  }
+  64% {
+    scale: 7.5;
+    translate: var(--jx) var(--jy);
+  }
+  /* 지직: 원래 거리로 튕겨 나간다 */
+  70% {
+    scale: 1;
+    translate: 2% 0;
+    filter: grayscale(1) contrast(2.6) brightness(2);
+  }
+  76% {
+    filter: brightness(0.1);
+    translate: 0 -2%;
+  }
+  83% {
+    filter: grayscale(1) contrast(1.8) brightness(1.3);
+    translate: -1% 0;
+  }
+  90% {
+    filter: contrast(1.3) brightness(1.1);
+    translate: 0 0;
+  }
+  /* 100%에 filter를 두지 않는다: forwards로 남으면 .feed의 CCTV 색감을 덮어 버린다 */
+  100% {
+    scale: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes scare-tear {
+  0% {
+    opacity: 1;
+    translate: 6% 0;
+  }
+  30% {
+    opacity: 1;
+    clip-path: inset(40% 0 52% 0);
+    translate: -9% 0;
+  }
+  60% {
+    opacity: 1;
+    clip-path: inset(12% 0 80% 0);
+    translate: 4% 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cam.on .feed.shot.scare,
+  .feed.shot.scare::before {
+    animation: none;
+  }
+}

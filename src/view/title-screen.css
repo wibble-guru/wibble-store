@@ -1,0 +1,420 @@
+/* 시작 화면 (TitleScreen): 매장 파노라마 위에 어둠·빗줄기·주사선을 덮고, 간판 · 훅 · 출근 카드 순서로 쌓는다 */
+.ts {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgb(10 22 24 / 0.55), rgb(3 4 5 / 0.94) 75%),
+    rgb(5 6 7 / 0.55);
+  font-family: var(--retro-font);
+  color: var(--retro-text);
+}
+
+/* 빗줄기: 비스듬한 가는 줄 두 겹을 다른 속도로 내린다 */
+.ts-rain,
+.ts-scan {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ts-rain {
+  opacity: 0.32;
+  background-image:
+    repeating-linear-gradient(103deg, transparent 0 22px, rgb(190 220 225 / 0.22) 22px 23px, transparent 23px 61px),
+    repeating-linear-gradient(100deg, transparent 0 37px, rgb(190 220 225 / 0.14) 37px 38px, transparent 38px 89px);
+  background-size: 100% 140px, 100% 220px;
+  animation: ts-rain 0.55s linear infinite;
+}
+
+.ts-scan {
+  background: repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 0.22) 2px 3px);
+  mix-blend-mode: multiply;
+}
+
+@keyframes ts-rain {
+  to {
+    background-position: -30px 140px, -40px 220px;
+  }
+}
+
+.ts-body {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  min-height: 100%;
+  padding: max(28px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.ts-body p {
+  margin: 0;
+}
+
+.ts-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: rgb(232 211 74 / 0.7);
+}
+
+/* 간판: 네온 글자. 한 글자(편)가 고장 난 듯 깜빡인다 */
+.ts-sign {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 22px 12px;
+  border: 1px solid rgb(120 230 220 / 0.35);
+  border-radius: 3px;
+  box-shadow:
+    0 0 18px rgb(80 220 210 / 0.18),
+    inset 0 0 18px rgb(80 220 210 / 0.1);
+}
+
+.ts-24h {
+  position: absolute;
+  top: -9px;
+  right: 10px;
+  padding: 1px 6px;
+  background: #050607;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #ff6b5e;
+  text-shadow: 0 0 6px rgb(255 80 60 / 0.8);
+  animation: ts-blink 2.4s steps(1) infinite;
+}
+
+.ts-neon {
+  margin: 0;
+  font-size: clamp(32px, 9vmin, 52px);
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  color: #e9fffb;
+  text-shadow:
+    0 0 4px #b9fff6,
+    0 0 12px rgb(80 230 215 / 0.85),
+    0 0 28px rgb(80 230 215 / 0.45);
+  animation: ts-on 1.4s steps(1) both;
+}
+
+.ts-flicker {
+  animation: ts-flicker 4.6s steps(1) infinite 1.4s;
+}
+
+.ts-sub {
+  font-size: 15px;
+  letter-spacing: 0.45em;
+  padding-left: 0.45em;
+  color: rgb(233 228 207 / 0.75);
+}
+
+@keyframes ts-on {
+  0%,
+  12%,
+  30% {
+    opacity: 0.15;
+  }
+  8%,
+  20%,
+  40%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes ts-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  62% {
+    opacity: 0.2;
+    text-shadow: none;
+  }
+  64% {
+    opacity: 1;
+  }
+  67% {
+    opacity: 0.15;
+    text-shadow: none;
+  }
+  70% {
+    opacity: 1;
+  }
+}
+
+@keyframes ts-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.ts-hook {
+  margin-top: 6px !important;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--sub-ink);
+  text-shadow: var(--sub-shadow);
+}
+
+/* 출근 카드: 종이 카드 한 장이 곧 시작 버튼 */
+.ts-card {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 300px);
+  margin-top: 8px;
+  padding: 14px 16px 12px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--paper);
+  box-shadow: var(--paper-shadow);
+  color: var(--paper-ink);
+  font-family: var(--retro-font);
+  text-align: left;
+  rotate: -1.5deg;
+  cursor: pointer;
+  transition:
+    rotate 0.2s ease,
+    translate 0.2s ease,
+    box-shadow 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ts-card:hover,
+.ts-card:focus-visible {
+  rotate: 0deg;
+  translate: 0 -3px;
+  box-shadow:
+    var(--paper-shadow),
+    0 0 0 2px var(--lamp);
+  outline: none;
+}
+
+.ts-card:active {
+  translate: 0 2px;
+}
+
+.ts-card:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.ts-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--paper-ink);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.ts-card-no {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: #6b6a62;
+}
+
+.ts-card-rows {
+  display: grid;
+  gap: 2px;
+}
+
+.ts-card-row {
+  display: grid;
+  grid-template-columns: 3.2em 1fr;
+  align-items: center;
+  min-height: 28px;
+  border-bottom: 1px dashed rgb(38 41 42 / 0.3);
+  font-size: 13px;
+}
+
+.ts-card-row > span:first-child {
+  color: #6b6a62;
+}
+
+.ts-card-slot {
+  position: relative;
+  min-height: 24px;
+}
+
+/* 찍히기 전에는 비어 있는 칸, 찍히면 빨간 잉크 시각이 쾅 */
+.ts-card-stamp {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  padding: 1px 8px;
+  border: 2px solid #c8372d;
+  border-radius: 3px;
+  font-size: 17px;
+  letter-spacing: 0.06em;
+  color: #c8372d;
+  rotate: -6deg;
+  opacity: 0;
+}
+
+.ts-card-meta {
+  font-size: 12px;
+  color: #6b6a62;
+}
+
+.ts-card-cta {
+  display: block;
+  padding: 10px 0 2px;
+  border-top: 2px solid var(--paper-ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0.06em;
+  color: #8a1e16;
+  animation: ts-nudge 1.6s ease-in-out infinite;
+}
+
+@keyframes ts-nudge {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* 찍는 순간: 카드가 기계에 들어갔다 나오고, 도장이 찍히고, 화면이 꺼진다 */
+.ts.is-punched .ts-card {
+  animation: ts-punch 0.5s cubic-bezier(0.3, 0, 0.3, 1) both;
+}
+
+.ts.is-punched .ts-card-stamp {
+  animation: ts-stamp 0.28s 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.ts.is-punched .ts-card-cta {
+  animation: none;
+  color: #26292a;
+}
+
+.ts.is-punched .ts-body {
+  animation: ts-out 0.35s 0.65s ease-in both;
+}
+
+@keyframes ts-punch {
+  0% {
+    rotate: 0deg;
+    translate: 0 0;
+  }
+  35% {
+    translate: 0 14px;
+    scale: 0.97;
+  }
+  60% {
+    translate: 0 -2px;
+    scale: 1;
+  }
+  100% {
+    rotate: 0deg;
+    translate: 0 0;
+  }
+}
+
+@keyframes ts-stamp {
+  from {
+    opacity: 0;
+    scale: 2.2;
+  }
+  to {
+    opacity: 0.92;
+    scale: 1;
+  }
+}
+
+@keyframes ts-out {
+  to {
+    opacity: 0;
+    filter: brightness(2.4) blur(1px);
+  }
+}
+
+.ts-sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px !important;
+  font-size: 12px;
+  color: rgb(233 228 207 / 0.75);
+  text-shadow: var(--sub-shadow);
+}
+
+/* 이어폰 모양 (픽셀 아이콘 대신 테두리 두 개) */
+.ts-sound-icon {
+  position: relative;
+  width: 14px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+}
+
+.ts-sound-icon::before,
+.ts-sound-icon::after {
+  content: "";
+  position: absolute;
+  bottom: -3px;
+  width: 4px;
+  height: 6px;
+  background: currentColor;
+}
+
+.ts-sound-icon::before {
+  left: -3px;
+}
+
+.ts-sound-icon::after {
+  right: -3px;
+}
+
+.ts-foot {
+  font-size: 12px;
+  color: #8f8a85;
+}
+
+.ts-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* PC 가로 화면에서 높이가 낮으면 간격을 줄인다 */
+@media (max-height: 640px) {
+  .ts-body {
+    gap: 10px;
+  }
+
+  .ts-neon {
+    font-size: clamp(28px, 8vmin, 44px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-rain,
+  .ts-neon,
+  .ts-flicker,
+  .ts-24h,
+  .ts-card-cta {
+    animation: none;
+  }
+
+  .ts-card {
+    transition: none;
+  }
+}
