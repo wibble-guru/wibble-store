@@ -812,109 +812,12 @@
   background: rgb(5 6 7 / 0.9);
 }
 
-.title {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  text-align: center;
-  font-family: var(--retro-font);
-  color: var(--retro-text);
-}
-
-.title h1 {
-  margin: 0;
-  font-size: clamp(26px, 6vmin, 44px);
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-shadow: var(--sub-shadow);
-}
-
-.eyebrow {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  color: rgb(232 211 74 / 0.75);
-}
-
+/* 시작 화면은 view/title-screen.css (TitleScreen) */
 .hint {
   margin: 0;
   font-size: 13px;
   font-family: var(--retro-font);
   color: #8f8a85;
-}
-
-/* 타이틀: 짧은 훅 + 몇 번 고르고 얼마나 걸리는지 (심리테스트 시작 화면처럼 숫자로) */
-.title-sub {
-  margin: -4px 0 0;
-  font-size: 14px;
-  letter-spacing: 0.3em;
-  color: rgb(233 228 207 / 0.7);
-}
-
-.title-hook {
-  margin: 14px 0 0;
-  font-size: 15px;
-  line-height: 1.7;
-  color: var(--sub-ink);
-  text-shadow: var(--sub-shadow);
-}
-
-.title-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.title-meta li {
-  padding: 4px 9px;
-  border: 1px solid rgb(232 211 74 / 0.35);
-  border-radius: 2px;
-  font-size: 12px;
-  color: rgb(232 211 74 / 0.9);
-}
-
-/* 상자 없는 픽셀체 항목 (근무 시작·다시 하기): 선택지와 같은 언어 */
-.primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-  min-height: 48px;
-  padding: 0 14px 0 10px;
-  border: 0;
-  border-radius: 2px;
-  background: none;
-  color: #d6d29a;
-  font: 700 15px / 1 var(--retro-font);
-  letter-spacing: 0.04em;
-  text-shadow: var(--sub-shadow);
-}
-
-.primary::before {
-  content: "■";
-  font-size: 9px;
-  color: var(--lamp);
-}
-
-.primary:hover,
-.primary:focus-visible {
-  background: rgb(255 255 255 / 0.06);
-  color: #fff;
-}
-
-.primary:hover::before,
-.primary:focus-visible::before {
-  color: #fff;
-}
-
-.primary:focus-visible {
-  outline: 1px solid rgb(255 255 255 / 0.55);
-  outline-offset: 0;
 }
 
 /* ---------------------------------------------------------------- CCTV 모달 (기능 확인용) */
@@ -1742,4 +1645,444 @@
   border-radius: 6px;
   background: #000a;
   color: var(--glow);
+}
+
+/* ---------------------------------------------------------------- 선택지 고름 표시 (App.tsx PICK_MS = 0.26s) */
+.choices button.picked {
+  background: rgb(232 211 74 / 0.14);
+  color: #fff;
+  animation: pick-stamp 0.26s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.choices button.picked::before {
+  visibility: visible;
+  color: var(--lamp);
+}
+
+.choices button.unpicked {
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}
+
+.choices:has(.picked) button {
+  pointer-events: none;
+}
+
+@keyframes pick-stamp {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(0.97);
+    background: rgb(232 211 74 / 0.32);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ---------------------------------------------------------------- 플레이어 동작 (act 큐, view/ActPrompt.tsx)
+ * 휴대폰 화면 자리(시각과 대사창 사이)의 아래쪽, 대사창 바로 위에 뜬다. bottom은 App.tsx가 대사창 높이에 맞춰 넣는다.
+ * 레이어는 누르기를 막지 않고 동작 자리만 받는다. 다 하면 .done (FINISH_MS = 0.28s) */
+.act-layer {
+  z-index: 2;
+  position: absolute;
+  top: max(60px, calc(env(safe-area-inset-top) + 48px));
+  left: 0;
+  right: 0;
+  display: grid;
+  place-items: end center;
+  padding: 0 12px 8px;
+  pointer-events: none;
+}
+
+.act {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%, 420px);
+  font-family: var(--retro-font);
+  color: var(--sub-ink);
+  text-shadow: var(--sub-shadow);
+  animation: act-in 0.25s ease-out both;
+  transition: opacity 0.28s ease-in;
+}
+
+.act > * {
+  pointer-events: auto;
+}
+
+.act.done {
+  opacity: 0;
+}
+
+@keyframes act-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.act-label {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  justify-content: center;
+  align-items: baseline;
+  font-size: 14px;
+  color: var(--lamp);
+}
+
+/* PC에서만 키 안내 */
+.act-key {
+  display: none;
+  padding: 1px 6px;
+  border: 1px solid rgb(232 211 74 / 0.45);
+  border-radius: 2px;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .act-key {
+    display: inline-block;
+  }
+}
+
+/* tap: 깜박이는 원 (누를 자리) */
+.act-target {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(232 211 74 / 0.18), transparent 65%);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.act-dot {
+  position: absolute;
+  inset: 36px;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: 0 0 14px rgb(232 211 74 / 0.8);
+}
+
+.act-ring {
+  position: absolute;
+  inset: 18px;
+  border: 2px solid var(--lamp);
+  border-radius: 50%;
+  animation: act-ring 1.4s ease-out infinite;
+}
+
+.act-ring.late {
+  animation-delay: 0.7s;
+}
+
+@keyframes act-ring {
+  from {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+.act-target:active .act-dot,
+.act.done .act-dot {
+  transform: scale(0.8);
+}
+
+.act-target:focus-visible {
+  outline: 1px solid rgb(255 255 255 / 0.55);
+}
+
+/* rub: 김 서린 유리. 화면 가운데(냉장고 유리 컷씬의 손자국 자리)를 덮고, 닦은 자리로 뒤의 컷씬이 비친다 */
+.act-layer:has(.act-rub) {
+  place-items: center;
+}
+
+.act-glass {
+  position: relative;
+  width: 100%;
+  height: clamp(140px, 34vh, 300px);
+  border: 1px solid rgb(207 239 240 / 0.35);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: inset 0 0 24px rgb(255 255 255 / 0.12), 0 8px 20px rgb(0 0 0 / 0.45);
+}
+
+.act-fog {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.act.done .act-fog {
+  transition: opacity 0.28s;
+  opacity: 0;
+}
+
+/* 손가락으로 좌우를 문지르는 시늉 */
+.act-swipe-hint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.75);
+  box-shadow: 0 0 10px rgb(255 255 255 / 0.6);
+  pointer-events: none;
+  animation: act-rub-hint 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes act-rub-hint {
+  from {
+    transform: translateX(-60px);
+  }
+  to {
+    transform: translateX(60px);
+  }
+}
+
+.act-meter {
+  width: 60%;
+  height: 3px;
+  background: rgb(255 255 255 / 0.15);
+}
+
+.act-meter > span {
+  display: block;
+  height: 100%;
+  width: calc(var(--p, 0) * 100%);
+  background: var(--lamp);
+}
+
+/* hold: 누르고 있으면 원이 차오르고 심장이 뛴다 */
+.act-hold-btn {
+  --ring: conic-gradient(var(--lamp) calc(var(--p, 0) * 360deg), rgb(255 255 255 / 0.14) 0);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ring);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.act-hold-btn::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: rgb(8 14 15 / 0.88);
+}
+
+.act-heart {
+  position: relative;
+  font-size: 34px;
+  color: #c9584c;
+  text-shadow: 0 0 10px rgb(201 88 76 / 0.6);
+}
+
+.act.holding .act-heart {
+  animation: act-heart 0.76s ease-in-out infinite;
+}
+
+.act.holding {
+  /* 숨죽인 듯 주변이 조금 어두워진다 */
+  filter: drop-shadow(0 0 18px rgb(0 0 0 / 0.8));
+}
+
+@keyframes act-heart {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.22);
+  }
+  28% {
+    transform: scale(1.08);
+  }
+}
+
+/* swipe: 걸려 온 전화 받기 (휴대폰 수신 화면처럼 어두운 판 위에) */
+.act-swipe {
+  padding: 14px 14px 10px;
+  border-radius: 18px;
+  background: rgb(6 12 13 / 0.78);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.5);
+}
+
+.act-call {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.act-call-who {
+  font-size: 18px;
+  color: #fff;
+}
+
+.act-call-sub {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.act-track {
+  --knob: 52px;
+  position: relative;
+  width: min(100%, 320px);
+  height: var(--knob);
+  border: 1px solid var(--btn-rim);
+  border-radius: calc(var(--knob) / 2);
+  background: var(--btn-bg);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.act-track-text {
+  position: absolute;
+  inset: 0 0 0 var(--knob);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--ink-2);
+  opacity: calc(1 - var(--x, 0) * 1.6);
+}
+
+.act-knob {
+  position: absolute;
+  top: 3px;
+  /* 트랙 안에서 0(왼쪽) ~ 1(오른쪽 끝) */
+  left: calc(3px + var(--x, 0) * (100% - var(--knob)));
+  display: grid;
+  place-items: center;
+  width: calc(var(--knob) - 6px);
+  height: calc(var(--knob) - 6px);
+  border-radius: 50%;
+  background: #3fae62;
+  color: #fff;
+  font-size: 22px;
+  text-shadow: none;
+  transition: left 0.22s ease-out;
+  animation: act-ringing 1.2s ease-in-out infinite;
+}
+
+.act-track.dragging .act-knob {
+  transition: none;
+  animation: none;
+}
+
+.act-knob.nudge {
+  animation: act-nudge 0.45s ease-out;
+}
+
+@keyframes act-ringing {
+  0%,
+  60%,
+  100% {
+    rotate: 0deg;
+  }
+  10%,
+  30%,
+  50% {
+    rotate: -12deg;
+  }
+  20%,
+  40% {
+    rotate: 12deg;
+  }
+}
+
+@keyframes act-nudge {
+  40% {
+    translate: 28px 0;
+  }
+}
+
+/* reply: 메신저 입력칸 + 전송 */
+.act-compose {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 6px 6px 14px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  color: #1a1a1a;
+  font: 14px / 1.4 var(--sans-font);
+  text-align: left;
+  text-shadow: none;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
+  cursor: pointer;
+}
+
+.act-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.act-send {
+  flex: none;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: #fee500;
+  color: #191919;
+  font-weight: 700;
+  animation: act-send 1.4s ease-in-out infinite;
+}
+
+@keyframes act-send {
+  50% {
+    box-shadow: 0 0 0 4px rgb(254 229 0 / 0.35);
+  }
+}
+
+.act.done .act-compose {
+  transform: translateY(-14px);
+  transition: transform 0.28s ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .act,
+  .act-ring,
+  .act-swipe-hint,
+  .act.holding .act-heart,
+  .act-knob,
+  .act-knob.nudge,
+  .act-send,
+  .choices button.picked {
+    animation: none;
+  }
+  .act,
+  .act-knob,
+  .act.done .act-compose,
+  .act.done .act-fog {
+    transition: none;
+  }
+  .act-ring.late {
+    display: none;
+  }
 }

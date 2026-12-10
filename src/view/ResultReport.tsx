@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { GameState, PersonalityType } from "../game/engine";
+import { TRAITS, rankTraits, type GameState, type PersonalityType, type Trait } from "../game/engine";
 import { resultReports } from "../game/result-reports";
 import { NODES, TYPES } from "../game/script";
 import { SHARE, SHARE_INTRO } from "../game/share";
@@ -13,55 +13,167 @@ type Props = {
   onContinue: () => void;
 };
 
-/** 결과 공개 전 「근무 일지 정리 중」 화면이 떠 있는 시간 */
-const REVEAL_MS = 2200;
+/** 네 성향 축의 이름 (기획서 7절: 원칙 P · 탐색 T · 행동 A · 소통 S) */
+const TRAIT_LABEL: Record<Trait, string> = { P: "원칙", T: "탐색", A: "행동", S: "소통" };
+
+/** 영수증 한 줄이 찍히는 간격과, 다 찍힌 뒤 판정 도장까지 기다리는 시간 */
+const PRINT_STEP_MS = 190;
+const PRINT_HEAD_MS = 900;
+const PRINT_TAIL_MS = 1000;
+
+const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 export function ResultReport({ type, picks, embedded, sent, onContinue }: Props) {
   const title = useRef<HTMLHeadingElement>(null);
-  // 결과 공개 연출: 잠깐 근무 일지를 정리하는 화면을 보여 준 뒤 결과를 펼친다 (동작 줄이기 설정이면 바로)
-  const [revealed, setRevealed] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+
+  const share = SHARE[type.id];
+  const nameOf = (id: PersonalityType["id"]) => Object.values(TYPES).find((t) => t.id === id)?.name ?? "";
+  const report = resultReports[type.id];
+
+  // 그날 밤의 선택: 점수가 붙은(주요) 선택만, 장면 시각·제목과 함께
+  const choices = picks.flatMap(({ node, key, main }) => {
+    const scene = NODES[node];
+    const choice = main && scene.question?.choices.find((option) => option.key === key);
+    return choice ? [{ node, time: scene.time ?? "", title: scene.title ?? "", text: choice.label, main }] : [];
+  });
+
+  // 성향 축 점수: 선택마다 주요 +2 · 보조 +1 (engine.applyChoice와 같은 계산)
+  const scores = { P: 0, T: 0, A: 0, S: 0 } as Record<Trait, number>;
+  for (const p of picks) {
+    if (p.main) scores[p.main] += 2;
+    if (p.sub) scores[p.sub] += 1;
+  }
+  const [first, second] = rankTraits(scores, picks);
+  const top = Math.max(1, ...TRAITS.map((t) => scores[t]));
+
+  // 결과 공개 연출: 근무 일지 영수증이 한 줄씩 찍힌 뒤 결과를 펼친다 (동작 줄이기 설정이면 바로, 누르면 건너뜀)
+  const [revealed, setRevealed] = useState(reducedMotion);
   useEffect(() => {
     if (revealed) return;
-    const t = window.setTimeout(() => setRevealed(true), REVEAL_MS);
+    const t = window.setTimeout(() => setRevealed(true), PRINT_HEAD_MS + choices.length * PRINT_STEP_MS + PRINT_TAIL_MS);
     return () => window.clearTimeout(t);
   }, []);
   useEffect(() => {
     if (revealed) title.current?.focus({ preventScroll: true });
   }, [revealed]);
 
-  const share = SHARE[type.id];
-  const nameOf = (id: PersonalityType["id"]) => Object.values(TYPES).find((t) => t.id === id)?.name ?? "";
-
-  const report = resultReports[type.id];
-  const sections = [
-    { heading: "당신의 사고방식", paragraphs: report.daily },
-    { heading: "사람들과 함께할 때", paragraphs: report.relationships },
-    { heading: "함께 일할 때", paragraphs: report.teamwork },
+  const tabs = [
+    {
+      id: "summary",
+      label: "요약",
+      body: (
+        <>
+          <p className="store-report-big">{report.summary}</p>
+          {report.overview.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+          <p>{report.introduction}</p>
+        </>
+      ),
+    },
+    { id: "daily", label: "사고방식", body: report.daily.map((paragraph) => <p key={paragraph}>{paragraph}</p>) },
+    { id: "rel", label: "관계", body: report.relationships.map((paragraph) => <p key={paragraph}>{paragraph}</p>) },
+    { id: "team", label: "협업", body: report.teamwork.map((paragraph) => <p key={paragraph}>{paragraph}</p>) },
+    {
+      id: "strength",
+      label: "강점·유의",
+      body: (
+        <>
+          <h3>이런 점이 강점이에요</h3>
+          <ul className="store-report-strengths">
+            {report.strengths.map(({ label, text }) => (
+              <li key={label}>
+                <strong>{label}</strong>
+                <span>{text}</span>
+              </li>
+            ))}
+          </ul>
+          <h3>이런 상황에서는 유의하세요</h3>
+          {report.cautions.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+        </>
+      ),
+    },
+    {
+      id: "stress",
+      label: "지칠 때",
+      body: (
+        <>
+          {report.stress.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+          <p className="store-report-advice">{report.advice}</p>
+        </>
+      ),
+    },
   ];
-  const choices = picks.flatMap(({ node, key, main }) => {
-    const scene = NODES[node];
-    const choice = main && scene.question?.choices.find((option) => option.key === key);
-    return choice ? [{ node, title: scene.title, text: choice.label }] : [];
-  });
+  const [tab, setTab] = useState(0);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const pickTab = (i: number, focus = false) => {
+    const next = (i + tabs.length) % tabs.length;
+    setTab(next);
+    const el = tabRefs.current[next];
+    el?.scrollIntoView({ block: "nearest", inline: "center", behavior: reducedMotion() ? "auto" : "smooth" });
+    if (focus) el?.focus();
+  };
+  const onTabKey = (e: KeyboardEvent) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    pickTab(tab + step, true);
+  };
 
   if (!revealed) {
     return (
-      <section className="store-reveal" role="status">
+      <section className="store-reveal" role="status" onClick={() => setRevealed(true)}>
         <p className="store-reveal-time">06:00</p>
-        <p>근무 종료</p>
-        <p className="store-reveal-log">당신의 근무 일지를 정리하는 중…</p>
+        <p className="store-reveal-end">근무 종료</p>
+        <div className="store-receipt" aria-label="근무 일지를 정리하는 중">
+          <p className="store-receipt-head">심야 편의점 · 근무 일지</p>
+          <p className="store-receipt-row">
+            <span>02:00</span>
+            <span>출근</span>
+          </p>
+          {choices.map(({ node, time, title: sceneTitle, main }, i) => (
+            <p key={node} className="store-receipt-row" style={{ animationDelay: `${PRINT_HEAD_MS + i * PRINT_STEP_MS}ms` }}>
+              <span>{time}</span>
+              <span>{sceneTitle}</span>
+              <span>{TRAIT_LABEL[main!]}</span>
+            </p>
+          ))}
+          <p className="store-receipt-total" style={{ animationDelay: `${PRINT_HEAD_MS + choices.length * PRINT_STEP_MS}ms` }}>
+            판정 중…
+          </p>
+        </div>
+        <p className="store-reveal-skip">화면을 누르면 바로 볼 수 있어요</p>
       </section>
     );
   }
 
   return (
     <section className="store-report" aria-labelledby="store-result-title" tabIndex={0}>
-      {/* 결과 카드 머리: 공유 카드와 같은 내용 (제목 위 문구 · 이모지 · 유형 · 한 줄 · 해시태그 · 궁합) */}
-      <header className="store-result-hero">
+      {/* 결과 카드: 공유 카드와 같은 내용을 한 장에 (스크린샷 한 번으로 공유되도록) */}
+      <header className="store-result-card">
+        <p className="store-result-strip">
+          <span>심야 편의점 · 근무자 판정서</span>
+          <span>No.{String(type.no).padStart(2, "0")}</span>
+        </p>
         <p className="store-result-intro">{SHARE_INTRO}</p>
-        <p className="store-result-emoji" aria-hidden="true">{share.emoji}</p>
-        <h1 id="store-result-title" ref={title} tabIndex={-1}>{type.name}</h1>
-        <p className="store-result-hook">{share.hook}</p>
+        <div className="store-result-name">
+          <p className="store-result-emoji" aria-hidden="true">{share.emoji}</p>
+          <h1 id="store-result-title" ref={title} tabIndex={-1}>{type.name}</h1>
+          <p className="store-result-combo">{type.combo} · {type.desc}</p>
+          <span className="store-result-stamp" aria-hidden="true">판정</span>
+        </div>
+        <p className="store-result-hook">“{share.hook}”</p>
+
+        <ul className="store-result-axes" aria-label="성향 점수">
+          {TRAITS.map((t, i) => (
+            <li key={t} className={t === first ? "is-main" : t === second ? "is-sub" : undefined}>
+              <span className="store-axis-label">{TRAIT_LABEL[t]}</span>
+              <span className="store-axis-track">
+                <span className="store-axis-fill" style={{ width: `${(scores[t] / top) * 100}%`, animationDelay: `${0.5 + i * 0.12}s` }} />
+              </span>
+              <span className="store-axis-score">{scores[t]}</span>
+            </li>
+          ))}
+        </ul>
+
         <ul className="store-result-tags" aria-label="해시태그">
           {share.hashtags.map((tag) => <li key={tag}>#{tag}</li>)}
         </ul>
@@ -77,61 +189,76 @@ export function ResultReport({ type, picks, embedded, sent, onContinue }: Props)
         </div>
       </header>
 
-      <article className="store-report-card">
-        <h2 className="store-report-card-title">근무 기록 분석</h2>
-
-        <section className="store-report-summary">
-          <h2>한 문장으로</h2>
-          <p>{report.summary}</p>
-        </section>
-
-        {report.overview.map((paragraph, index) => (
-          <p key={paragraph} className={index === 0 ? "store-report-lead" : undefined}>{paragraph}</p>
-        ))}
-        <p className="store-report-intro">{report.introduction}</p>
-
-        {sections.map(({ heading, paragraphs }) => (
-          <section key={heading}>
-            <h2>{heading}</h2>
-            {paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-          </section>
-        ))}
-
-        <div className="store-report-pair">
-          <section>
-            <h2>이런 점이 강점이에요</h2>
-            {report.strengths.map(({ label, text }) => (
-              <p key={label}><strong>{label}</strong> · {text}</p>
-            ))}
-          </section>
-
-          <section>
-            <h2>이런 상황에서는 유의하세요</h2>
-            {report.cautions.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-          </section>
-        </div>
-
-        <section>
-          <h2>부담이 쌓일 때</h2>
-          {report.stress.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-          <p>{report.advice}</p>
-        </section>
-      </article>
-
-      <section className="store-report-details">
-        <h2>이렇게 분석했어요</h2>
-        <p><strong>{type.desc}</strong></p>
-        <p className="store-report-note">{report.quote}</p>
-        {choices.length > 0 && (
-          <ul>
-            {choices.map(({ node, title, text }) => (
-              <li key={node}>
-                {title && <span>{title}</span>}
-                <p>{text}</p>
+      {/* 그날 밤의 기록: 고른 선택을 시각 순서대로 */}
+      {choices.length > 0 && (
+        <section className="store-night" aria-labelledby="store-night-title">
+          <h2 id="store-night-title">그날 밤의 기록</h2>
+          <ol className="store-night-line">
+            <li className="store-night-cap">
+              <time>02:00</time>
+              <p>출근</p>
+            </li>
+            {choices.map(({ node, time, title: sceneTitle, text, main }, i) => (
+              <li key={node} style={{ animationDelay: `${0.15 + i * 0.08}s` }}>
+                <time>{time}</time>
+                <div>
+                  <p className="store-night-scene">
+                    {sceneTitle}
+                    <span className={`store-night-trait trait-${main}`}>{TRAIT_LABEL[main!]}</span>
+                  </p>
+                  <p className="store-night-pick">{text}</p>
+                </div>
               </li>
             ))}
-          </ul>
-        )}
+            <li className="store-night-cap">
+              <time>06:00</time>
+              <p>퇴근 · {report.quote}</p>
+            </li>
+          </ol>
+        </section>
+      )}
+
+      {/* 분석: 길게 늘어놓지 않고 탭으로 나눈다 */}
+      <section className="store-analysis" aria-label="근무 기록 분석">
+        <div className="store-tabs" role="tablist" aria-label="분석 항목" onKeyDown={onTabKey}>
+          {tabs.map(({ id, label }, i) => (
+            <button
+              key={id}
+              ref={(el) => {
+                tabRefs.current[i] = el;
+              }}
+              id={`store-tab-${id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === i}
+              aria-controls={`store-panel-${id}`}
+              tabIndex={tab === i ? 0 : -1}
+              onClick={() => pickTab(i)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div
+          key={tabs[tab].id}
+          className="store-report-card"
+          id={`store-panel-${tabs[tab].id}`}
+          role="tabpanel"
+          aria-labelledby={`store-tab-${tabs[tab].id}`}
+        >
+          {tabs[tab].body}
+          <div className="store-report-pager">
+            {tab < tabs.length - 1 ? (
+              <button type="button" onClick={() => pickTab(tab + 1)}>
+                다음 · {tabs[tab + 1].label} ▶
+              </button>
+            ) : (
+              <button type="button" onClick={() => pickTab(0)}>
+                ◀ 처음으로
+              </button>
+            )}
+          </div>
+        </div>
         <p className="store-report-note">이번 결과는 게임 속 선택을 바탕으로 한 재미용 해석이에요.</p>
       </section>
 

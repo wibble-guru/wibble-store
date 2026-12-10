@@ -10,7 +10,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { resolveLines, type Beat } from "../src/game/engine.ts";
-import { AMB, BACKDROPS, CAMS, CUTS, FX, PHOTOS, PLACE_AMB, SFX, SHOTS, type Cue } from "../src/game/media.ts";
+import { ACTS, AMB, BACKDROPS, CAMS, CUTS, FX, PHOTOS, PLACE_AMB, SFX, SHOTS, type Cue } from "../src/game/media.ts";
 
 const holdNote = (hold?: number | "scene") => (hold === "scene" ? " (장면 끝까지)" : (hold ?? 1) > 1 ? ` (${hold}줄)` : "");
 import { NODES } from "../src/game/script.ts";
@@ -100,6 +100,12 @@ section(
     return `${slot ? ` · slot \`${slot}\`` : ""} · ${file ? `그림 있음 (\`${file}\`)` : "**그림 없음**"}`;
   },
 );
+out.push(
+  "## 플레이어 동작 화면 (act 큐)\n",
+  "`src/view/ActPrompt.tsx`. 대사를 보여 준 채 멈추고 플레이어가 직접 동작해야 다음 줄로 넘어간다 (점수·분기와 상관없음). 스페이스·엔터로도 하고, 자동 넘기기에서는 저절로 끝난다.",
+  "",
+);
+section("플레이어 동작", ACTS, (c) => ("act" in c ? c.act : null), (id) => ` · **${ACTS[id].kind}** 「${ACTS[id].label}」`);
 out.push("## 매장 배경 그림 파일\n", "`src/assets/store/pano_<id>.webp`. `pano.webp`와 같은 구도·크기(2016×780). 큐 `pano: null`은 기본 배경으로 되돌린다.", "");
 section("매장 배경", BACKDROPS, (c) => ("pano" in c ? c.pano : null));
 

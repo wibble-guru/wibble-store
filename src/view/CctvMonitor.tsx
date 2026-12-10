@@ -5,6 +5,7 @@ import { PANO } from "./projection";
 import { setCctvAmbience } from "../amb";
 import { playSfx } from "../sfx";
 import { preloadImage } from "./preloadImage";
+import "./cctv-scare.css";
 
 /**
  * CCTV 모달: 모니터 하나에 4분할(CAM1 CAM2 / CAM3 CAM4). CAM5(화장실 통로) 장면은 CAM3 칸에 띄운다.
@@ -105,6 +106,15 @@ function crop(cam: CamId) {
   };
 }
 
+/**
+ * 얼굴이 정면으로 보이는 장면 → 그림 안 얼굴 위치(%, 1280×720 기준).
+ * 이 장면이 뜨면 신호가 잠깐 끊긴 뒤 얼굴 쪽으로 천천히 확대된다 (cctv-scare.css). 동작 줄이기 설정이면 그대로 둔다.
+ */
+const FACE: Partial<Record<ShotId, { x: number; y: number }>> = {
+  "q8-live-up": { x: 39.6, y: 10.7 },
+  "q8b-save": { x: 39.6, y: 10.7 },
+};
+
 const pad = (n: number) => String(((n % 60) + 60) % 60).padStart(2, "0");
 
 export function CctvMonitor({
@@ -172,9 +182,25 @@ function Feed({ cam, shot, cut }: { cam: CamId; shot: ShotId | null; cut: boolea
   const [glitch] = useState(cut);
   const art = shot && ART[shot];
   const plate = !art && IDLE[cam];
-  const cls = `feed${art ? " shot" : plate ? " plate" : ""}${glitch ? " cut" : ""}`;
-  const style = art || plate ? { backgroundImage: `url(${art || plate})` } : crop(cam);
+  const face = art && shot ? FACE[shot] : undefined;
+  useScareBuzz(!!face);
+  const cls = `feed${art ? " shot" : plate ? " plate" : ""}${glitch ? " cut" : ""}${face ? " scare" : ""}`;
+  const style =
+    art || plate
+      ? {
+          backgroundImage: `url(${art || plate})`,
+          ...(face && { "--face-x": `${face.x}%`, "--face-y": `${face.y}%` }),
+        }
+      : crop(cam);
   return <div className={cls} style={style} />;
+}
+
+/** 얼굴 장면이 뜰 때 휴대폰이면 한 번 짧게 떤다 (동작 줄이기 설정이면 안 떤다) */
+function useScareBuzz(on: boolean) {
+  useEffect(() => {
+    if (!on || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    navigator.vibrate?.([40, 70, 140]);
+  }, [on]);
 }
 
 /**
