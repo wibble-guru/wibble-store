@@ -32,6 +32,9 @@ type Props = {
   doorOpen?: boolean;
   /** 플레이어가 직접 찾아 눌러야 하는 물건 (seek 큐). 화면 밖에 있으면 그쪽 가장자리에 힌트를 띄워 시선을 돌리도록 이끈다 */
   seek?: SpotKey | null;
+  /** 플레이어가 직접 이 방향(도)으로 돌아봐야 한다 (turn 큐). 그쪽 가장자리에 힌트를 띄우고, 그 방향이 화면 가운데 가까이 오면 onTurned */
+  turnTo?: number | null;
+  onTurned?: () => void;
 };
 
 /** 매장 화면에서 누를 수 있는 물건: 파노라마 위 자리와 키보드용 버튼 이름 */
@@ -130,7 +133,7 @@ const inRect = (r: { x0: number; x1: number; y0: number; y1: number }, x: number
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** 계산대 뒤에서 본 매장. 원통형 파노라마를 원근 보정해서 그린다 */
-export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, onYaw, onMonitor, onMemo, doorOpen, seek }: Props) {
+export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, onYaw, onMonitor, onMemo, doorOpen, seek, turnTo, onTurned }: Props) {
   const src = (backdrop && backdropUrl(backdrop)) || panoUrl;
   // 소품, 열린 문, 그 위에 그림이 있는 연출만 FX 목록 순서대로 (뒤에 있는 것이 위)
   const layers = [
@@ -161,6 +164,8 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
   const [seekDir, setSeekDir] = useState<-1 | 0 | 1>(0);
   const seekRef = useRef(seek);
   seekRef.current = seek;
+  const turnRef = useRef({ to: turnTo, done: onTurned });
+  turnRef.current = { to: turnTo, done: onTurned };
   const [fallback, setFallback] = useState(false);
 
   const geom = useCallback(() => {
@@ -214,13 +219,22 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
     }
     setInView(seen.join(" "));
     const want = seekRef.current;
-    if (!want || !actionsRef.current[want] || seen.includes(want)) setSeekDir(0);
+    const turn = turnRef.current;
+    if (turn.to != null) {
+      // 돌아볼 방향: 갈 수 있는 끝까지로 잘라서, 화면 가운데에서 화각의 1/3 안쪽이면 다 돌아본 것
+      const g = geom();
+      const diff = clampYaw(turn.to * DEG) - yawRef.current;
+      if (Math.abs(diff) < g.halfFov / 3) {
+        setSeekDir(0);
+        turn.done?.();
+      } else setSeekDir(diff > 0 ? 1 : -1);
+    } else if (!want || !actionsRef.current[want] || seen.includes(want)) setSeekDir(0);
     else {
       const r = SPOTS[want].screen;
       const lon = PANO.uMin + ((r.x0 + r.x1) / 2 / PANO_PX.w) * (PANO.uMax - PANO.uMin);
       setSeekDir(lon > yawRef.current ? 1 : -1);
     }
-  }, [geom, panini]);
+  }, [geom, clampYaw, panini]);
 
   /** 화면 위 한 점(clientX·Y)에 있는 누를 수 있는 물건. 셰이더(FRAG)와 같은 수식으로 파노라마 좌표를 구해 hit 안인지 본다 */
   const hitSpot = useCallback(
@@ -445,7 +459,7 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
   useEffect(() => {
     placeSpots();
     setHover(null);
-  }, [usable, seek, placeSpots]);
+  }, [usable, seek, turnTo, placeSpots]);
 
   // 화살표 버튼이 없으므로 키보드는 ←·→ 로 한 칸씩 돌아본다 (글자 입력칸 안·조합키는 건드리지 않는다)
   useEffect(() => {

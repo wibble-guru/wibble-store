@@ -160,46 +160,177 @@
   }
 }
 
-/* ---------------------------------------------------------------- 상단 시각 */
+/* ---------------------------------------------------------------- 상단 시각
+ * 레퍼런스: CCTV·DVR 녹화 표시(REC + 고정폭 시각), FNaF의 상시 시계 + 밤 시작 카드, Chilla's Art·Fears to Fathom의 장 전환 문구.
+ * 늘 보이는 것은 한 줄(REC · 시각 · 지금 있는 곳 · 장 번호)만, 장 이름은 바뀔 때 가운데 타이틀 카드로 잠깐 */
 .hud {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  padding: max(12px, env(safe-area-inset-top)) 16px 28px;
-  background: linear-gradient(rgb(11 26 28 / 0.7), transparent);
+  height: 72px;
+  padding: max(18px, calc(env(safe-area-inset-top) + 12px)) 24px 0;
+  background: linear-gradient(rgb(11 26 28 / 0.8), transparent);
   display: flex;
-  align-items: baseline;
-  gap: 12px;
+  align-items: center;
+  align-content: flex-start;
+  gap: 10px;
   pointer-events: none;
   font-family: var(--retro-font);
-  text-shadow: 0 1px 4px rgb(0 0 0 / 0.7);
+  text-shadow: var(--sub-shadow);
 }
 
-/* 시각: DVR 시각 표시판처럼 작은 판 위에 */
-.clock {
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  color: var(--retro-text);
-  text-shadow: 0 1px 4px rgb(0 0 0 / 0.7);
-}
-
-.where {
-  display: grid;
-  gap: 2px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #bdb8b2;
-}
-
-.chapter {
-  font-size: 11px;
-  font-weight: 400;
+/* 녹화 중 빨간 점 */
+.rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
   letter-spacing: 0.08em;
-  /* 밝은 천장 조명 위에 떠서 흐린 색은 묻힌다. 장면 제목과는 크기·굵기·자간으로만 구분 */
-  color: #bdb8b2;
+  color: #e46a5e;
+}
+
+.rec::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d9453a;
+  box-shadow: 0 0 6px rgb(217 69 58 / 0.8);
+  animation: rec-blink 2s steps(2) infinite;
+}
+
+@keyframes rec-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* 시각: 램프 노랑 고정폭, 콜론이 1초마다 깜박인다 */
+.clock {
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--lamp);
+}
+
+.clock .colon {
+  animation: blink 1s steps(2) infinite;
+}
+
+/* 지금 있는 곳: 시각 오른쪽에 / 로 이어 덤덤하게. 장면이 바뀌면 살짝 깜박이며 바뀐다 */
+.where {
+  font-size: 14px;
+  letter-spacing: 0.05em;
+  color: rgb(233 228 207 / 0.78);
+  animation: where-in 0.3s steps(3);
+}
+
+.where::before {
+  content: "/";
+  margin-right: 10px;
+  color: rgb(233 228 207 / 0.35);
+}
+
+@keyframes where-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 장 번호: 오른쪽 끝에 작게 (DVR 채널 표시처럼) */
+.hud-chapter {
+  margin-left: auto;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: rgb(233 228 207 / 0.5);
+}
+
+@media (max-width: 600px) {
+  .hud {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding-inline: 16px;
+    height: 84px;
+  }
+
+  .clock {
+    font-size: 22px;
+  }
+
+  /* 세로 화면: 지금 있는 곳은 시각 아래 줄로 */
+  .where {
+    order: 3;
+    flex-basis: 100%;
+    font-size: 12px;
+  }
+
+  .where::before {
+    content: none;
+  }
+}
+
+/* 장 타이틀 카드: 새 장이 시작될 때 가운데에 0.6초 페이드인 · 2초 · 0.8초 페이드아웃 (App.tsx CHAPTER_CARD_MS) */
+.chapter-card {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 0 24px;
+  background: radial-gradient(ellipse at center, rgb(11 26 28 / 0.75), rgb(11 26 28 / 0.35) 70%);
+  pointer-events: none;
+  font-family: var(--retro-font);
+  text-align: center;
+  text-shadow: var(--sub-shadow);
+  animation: chapter-card 3.4s ease-in-out both;
+}
+
+.chapter-no {
+  font-size: 14px;
+  letter-spacing: 0.3em;
+  color: var(--lamp);
+}
+
+.chapter-rule {
+  width: 40px;
+  height: 1px;
+  background: var(--lamp);
+}
+
+.chapter-name {
+  font-size: 32px;
+  color: var(--sub-ink);
+}
+
+@media (max-width: 600px) {
+  .chapter-name {
+    font-size: 24px;
+  }
+}
+
+@keyframes chapter-card {
+  0% {
+    opacity: 0;
+  }
+  18%,
+  76% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rec::before,
+  .clock .colon,
+  .where {
+    animation: none;
+  }
 }
 
 /* ---------------------------------------------------------------- 대사·선택지 */

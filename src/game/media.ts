@@ -358,6 +358,8 @@ export type Speaker = keyof typeof SPEAKERS;
  * - seek: "memo" | "cctv": 이 줄에서 진행을 멈추고, 플레이어가 직접 시선을 돌려 계산대의 수칙 용지(memo)나 CCTV 모니터(cctv)를
  *   눌러 열어야 다음 줄로 넘어간다. 그 물건이 화면 밖이면 그쪽 가장자리에 「오른쪽을 눌러 돌아보기」 힌트가 뜬다.
  *   연 용지는 다음 memo 큐(보통 { memo: false })까지, 연 CCTV(대기 화면)는 다음 cctv 큐(보통 { cctv: null })까지 열려 있다
+ * - turn: 이 줄에서 진행을 멈추고, 플레이어가 직접 그 방향(Spot)으로 돌아봐야 다음 줄로 넘어간다. 그쪽 가장자리에 힌트가 뜬다.
+ *   (튜토리얼: 오른쪽 계산대 끝에서 수칙을 다 본 뒤 매장 안쪽으로 다시 돌아보게)
  * - who: 바로 다음 대사를 말하는 사람. 대사창에 이름표로 붙는다
  * - ink: 바로 다음 대사를 손글씨 색으로 보여 준다 (red = 빨간 볼펜)
  * - door: 출입문이 열리고 닫힌다. 문 소리와 문 너머 바깥 빗소리를 크로스페이드로 묶어 낸다 (src/door.ts).
@@ -395,6 +397,7 @@ export type Cue =
   | { photo: PhotoId | null; hold?: number | "scene" }
   | { memo: boolean }
   | { seek: "memo" | "cctv" }
+  | { turn: Spot }
   | { who: Speaker }
   | { ink: "red" }
   | { door: "open" | "close" }
