@@ -404,10 +404,6 @@ function Play({
   openCctvRef.current = () => setCctvManual(cctvKey);
   const openMemoRef = useRef(() => {});
   openMemoRef.current = () => setMemoManual(memoKey);
-  useEffect(() => {
-    onMonitor(canTouch ? () => openCctvRef.current() : null);
-    onMemo(canTouch ? () => openMemoRef.current() : null);
-  }, [canTouch]);
   useEffect(
     () => () => {
       onMonitor(null);
@@ -587,6 +583,14 @@ function Play({
   }, [turned]);
   useEffect(() => () => onTurn(null), []);
   useEffect(() => () => onSeek(null), []);
+  // 매장 화면의 모니터·근무 일지를 누를 수 있게 한다. 튜토리얼 seek 줄에서는 찾아야 할 물건만 누를 수 있다
+  // (CCTV를 찾는 동안 근무 일지는 못 누르고, 수칙을 찾는 동안 모니터는 못 누른다)
+  const monitorOn = canTouch && seekCue !== "memo";
+  const memoOn = canTouch && seekCue !== "cctv";
+  useEffect(() => {
+    onMonitor(monitorOn ? () => openCctvRef.current() : null);
+    onMemo(memoOn ? () => openMemoRef.current() : null);
+  }, [monitorOn, memoOn]);
   // opt 줄: 이 줄을 보여 준 채 대사창 안의 작은 버튼 두 개로 해 볼지 말지 고른다. 고르면 그 갈래의 첫 줄로.
   // 점수·분기·선택 수와 상관없다. 자동 넘기기도 여기서는 멈춘다 (플레이어가 직접 고르는 것이므로)
   const optAsk = !waiting ? beats[lineIdx]?.opt : undefined;
