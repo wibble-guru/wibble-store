@@ -1,6 +1,6 @@
 /* 시작 화면 (TitleScreen): 매장 파노라마를 CCTV 녹화 화면처럼 어둡게 깔고,
- * 구석에 녹화기 표시(REC·카메라·시각), 왼쪽 아래에 제목과 글자 메뉴 한 줄만 둔다.
- * 카드·배지·네온·그라데이션 버튼 없이, 움직임은 REC 점 깜빡임 하나만 둔다. */
+ * 왼쪽 아래에 제목(로고)과 시작 버튼 한 줄만 둔다.
+ * 카드·배지·네온·그라데이션 버튼 없이, 움직이는 장식도 두지 않는다. */
 .ts {
   position: absolute;
   inset: 0;
@@ -37,62 +37,7 @@
   background: repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / 0.28) 2px 3px);
 }
 
-/* 녹화기 표시: 게임 HUD와 같은 자리(--hud-top, --edge)에 고정폭 글자 */
-.ts-osd {
-  position: absolute;
-  top: var(--hud-top);
-  left: var(--edge-l);
-  right: var(--edge-r);
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  font-family: var(--type-mono);
-  font-size: var(--text-sm);
-  letter-spacing: var(--tracking-label);
-  color: rgb(var(--ink-rgb) / 0.82);
-  text-shadow: 0 0 2px #000, 1px 1px 0 rgb(0 0 0 / 0.8);
-  font-variant-numeric: tabular-nums;
-}
-
-.ts-rec {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.ts-rec-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: ts-rec 1s steps(1) infinite;
-}
-
-@keyframes ts-rec {
-  50% {
-    opacity: 0;
-  }
-}
-
-.ts-cam {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: rgb(var(--ink-rgb) / 0.6);
-}
-
-.ts-time {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.ts-time b {
-  font-weight: 400;
-}
-
-/* 왼쪽 아래 제목과 메뉴: 녹화기 표시와 같은 왼쪽 끝(--edge)에 선다.
- * 세로 리듬: 제목 → (space-2) 부제 → (space-6) 한 줄 소개 → (space-5) 메뉴 → (space-4) 안내 */
+/* 왼쪽 아래 제목과 메뉴: 게임 HUD와 같은 왼쪽 끝(--edge)에 선다 */
 .ts-body {
   position: absolute;
   left: 0;
@@ -102,10 +47,6 @@
   justify-items: start;
   padding: 0 var(--edge-r) max(var(--space-7), env(safe-area-inset-bottom)) var(--edge-l);
   text-align: left;
-}
-
-.ts-body p {
-  margin: 0;
 }
 
 /* 제목: 빛 번짐 없이 흰 글자, 녹화 화면 특유의 색 어긋남만 1px */
@@ -121,21 +62,6 @@
     1px 0 0 rgb(230 40 40 / 0.55),
     -1px 0 0 rgb(40 160 230 / 0.5),
     0 2px 10px rgb(0 0 0 / 0.8);
-}
-
-.ts-sub {
-  margin-top: var(--space-2) !important;
-  font-family: var(--type-display);
-  font-size: var(--text-md);
-  letter-spacing: 0.32em;
-  color: rgb(var(--ink-rgb) / 0.7);
-}
-
-.ts-hook {
-  margin-top: var(--space-6) !important;
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
-  color: rgb(var(--ink-rgb) / 0.62);
 }
 
 .ts-menu {
@@ -187,14 +113,7 @@
   cursor: default;
 }
 
-.ts-info {
-  margin-top: var(--space-4) !important;
-  font-size: var(--text-xs);
-  line-height: 1.7;
-  color: rgb(var(--ink-rgb) / 0.45);
-}
-
-/* 고른 뒤: 메뉴 글자가 램프 노랑으로 바뀌고 화면이 짧게 어두워진다 (TitleScreen CUT_MS와 같게) */
+/* 고른 뒤: 메뉴 글자가 붉게 바뀌고 화면이 짧게 어두워진다 (TitleScreen CUT_MS와 같게) */
 .ts.is-cut .ts-start {
   color: var(--accent);
 }
@@ -211,14 +130,6 @@
 
 /* PC 가로 화면: 여백을 화면 비율로 키운다 */
 @media (min-width: 768px) {
-  .ts-osd {
-    top: max(var(--hud-top), 4vh);
-    left: max(var(--edge), 4vw);
-    right: max(var(--edge), 4vw);
-    font-size: var(--text-md);
-  }
-
-  /* 제목도 녹화기 표시와 같은 왼쪽 끝(4vw)에 */
   .ts-body {
     padding: 0 max(var(--edge), 4vw) 8vh;
   }
@@ -230,28 +141,10 @@
   .ts-start {
     font-size: 24px;
   }
-
-  .ts-info {
-    font-size: var(--text-sm);
-  }
-
-  .ts-hook {
-    font-size: var(--text-md);
-  }
 }
 
 @media (max-height: 560px) {
-  .ts-hook {
-    margin-top: var(--space-3) !important;
-  }
-
   .ts-menu {
     margin-top: var(--space-2);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ts-rec-dot {
-    animation: none;
   }
 }
