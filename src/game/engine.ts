@@ -40,10 +40,24 @@ export type Line =
   | string
   | Cue
   | { if: When; lines: Line[] }
-  | { slot: string; max: number; options: { id: string; if: When; lines: Line[] }[] };
+  | { slot: string; max: number; options: { id: string; if: When; lines: Line[] }[] }
+  | Opt;
 
-/** 화면에 한 번에 나오는 대사 한 줄 + 그때 실행할 큐 */
-export type Beat = { text: string; cues: Cue[] };
+/**
+ * 해 볼지 말지 (opt 줄): 점수·분기·엔딩·선택 수와 상관없는 작은 선택. 바로 앞 대사를 보여 준 채
+ * 대사창 안에 작은 버튼 두 개(yes·no)를 띄우고, 고른 쪽의 대사(ifYes·ifNo)를 이어서 펼친다.
+ * 고른 결과는 이 판의 화면 진행에만 쓰고 저장 변수·점수에는 남기지 않는다 (App.tsx Play의 opts).
+ * - opt: 이 판에서 겹치지 않는 id
+ * - ifYes·ifNo: 둘 다 대사가 한 줄 이상 있어야 한다 (scripts/coverage.ts가 확인한다)
+ */
+export type Opt = { opt: string; yes: string; no: string; ifYes: Line[]; ifNo: Line[] };
+/** 대사 줄에 붙은 opt 질문 (그 줄을 보여 준 채 고르게 한다) */
+export type OptAsk = { id: string; yes: string; no: string };
+/** 이 판에서 고른 opt: id → 해 봤으면 true */
+export type OptPicks = Readonly<Record<string, boolean>>;
+
+/** 화면에 한 번에 나오는 대사 한 줄 + 그때 실행할 큐. opt가 있으면 이 줄에서 해 볼지 말지 고른다 */
+export type Beat = { text: string; cues: Cue[]; opt?: OptAsk };
 
 /** 시선 방향 (도). 0 = 정면 통로, + 오른쪽. 파노라마 범위를 넘으면 갈 수 있는 끝까지 */
 export const SPOTS = {
@@ -121,9 +135,10 @@ export function matches(when: When, vars: Vars): boolean {
 }
 
 /**
- * 대사와 큐를 화면 순서대로 펼친다. vars 가 "all"이면 조건을 모두 참으로 본다(큐 시트용).
+ * 대사와 큐를 화면 순서대로 펼친다. vars 가 "all"이면 조건을 모두 참으로 본다(큐 시트용. opt도 두 갈래를 다 펼친다).
+ * opts = 이 판에서 고른 opt. 아직 고르지 않은 opt는 어느 갈래도 펼치지 않는다 (고를 때까지 그 줄에서 멈추므로)
  */
-export function resolveLines(lines: Line[], vars: Vars | "all"): Beat[] {
+export function resolveLines(lines: Line[], vars: Vars | "all", opts: OptPicks = {}): Beat[] {
   const beats: Beat[] = [];
   let pending: Cue[] = [];
   const ok = (when: When) => vars === "all" || matches(when, vars);
@@ -142,6 +157,13 @@ export function resolveLines(lines: Line[], vars: Vars | "all"): Beat[] {
           if (show) picked++;
           walk(opt.lines, on && show);
         }
+      } else if ("opt" in l) {
+        // 바로 앞 대사 줄에 질문을 붙인다 (앞 대사가 없으면 붙이지 않는다. coverage.ts가 잡는다)
+        const last = beats[beats.length - 1];
+        if (on && last) last.opt = { id: l.opt, yes: l.yes, no: l.no };
+        const picked = opts[l.opt];
+        walk(l.ifYes, on && (vars === "all" || picked === true));
+        walk(l.ifNo, on && (vars === "all" || picked === false));
       } else if (on) {
         pending.push(l);
       }

@@ -11,6 +11,7 @@ import {
   type Beat,
   type Choice,
   type GameState,
+  type OptPicks,
   type PersonalityType,
   type Spot,
 } from "./game/engine";
@@ -28,7 +29,6 @@ import {
   DOOR_CLOSE_LEAD,
   DOOR_SFX,
   SFX_BUZZ,
-  type ActId,
   type CutId,
   type FxId,
   type PhotoId,
@@ -42,7 +42,6 @@ import { CctvMonitor, preloadIdleCctv, preloadShots } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
 import { PhoneScreen, preloadPhotos } from "./view/PhoneScreen";
 import { MemoSheet } from "./view/MemoSheet";
-import { ActPrompt, buzz, type ActKey } from "./view/ActPrompt";
 import { ResultReport } from "./view/ResultReport";
 import { TitleScreen } from "./view/TitleScreen";
 import { preloadImage } from "./view/preloadImage";
@@ -55,6 +54,7 @@ import { setListenerYaw, setSpatialCentered } from "./spatial";
 import { startBgm } from "./bgm";
 import { closeDoor, openDoor, preloadDoor, resetDoor } from "./door";
 import { hasSfxFile, playSfxTimed, preloadSfx } from "./sfx";
+import { buzz } from "./haptics";
 import { game } from "./wibble";
 
 type Phase =
@@ -245,10 +245,6 @@ const AUTO_KEY = "store:auto";
 const AUTO_BASE_MS = 900;
 const AUTO_PER_CHAR_MS = 45;
 const AUTO_MAX_MS = 4500;
-/** 자동 넘기기에서 플레이어 동작(act 큐)은 줄 시간에 이만큼 더 기다렸다가 저절로 끝낸다 (그 사이 직접 해도 된다) */
-const ACT_AUTO_EXTRA_MS = 1500;
-/** 동작을 끝낸 직후 이 시간 안의 스페이스·엔터는 대사를 넘기지 않는다 (연타로 다음 줄을 놓치지 않게) */
-const ACT_KEY_GUARD_MS = 350;
 /** 선택지를 누른 뒤 고른 표시를 보여 주고 넘어가기까지 (styles.css .choices button.picked 와 맞춘다) */
 const PICK_MS = 260;
 function readAuto() {
@@ -334,7 +330,9 @@ function Play({
   }, [place]);
 
   const node = NODES[game.node];
-  const beats = useMemo(() => resolveLines(node.lines, game.vars), [node, game.vars]);
+  // 해 볼지 말지(opt 줄)에서 이 판에 고른 것. 점수·저장 변수와 따로 두고 대사 펼치기에만 쓴다
+  const [opts, setOpts] = useState<OptPicks>({});
+  const beats = useMemo(() => resolveLines(node.lines, game.vars, opts), [node, game.vars, opts]);
   const lines = beats.map((b) => b.text);
   const done = lineIdx >= lines.length - 1;
   // CCTV 큐: 이 장면에서 지금 줄까지 마지막 cctv 큐의 화면과 그 줄 (null 큐 포함, 없으면 at = -1). 장면이 바뀌면 처음부터
@@ -582,21 +580,16 @@ function Play({
   }, [turned]);
   useEffect(() => () => onTurn(null), []);
   useEffect(() => () => onSeek(null), []);
-  // act 큐: 이 줄을 보여 준 채 플레이어가 그 동작(누르기·문지르기·누르고 있기·밀기·답장)을 할 때까지 멈춘다. 다 하면 다음 줄로.
-  // 스페이스·엔터는 actKey로 동작에 넘기고, 자동 넘기기는 줄 시간 + ACT_AUTO_EXTRA_MS 뒤에 "auto"로 끝낸다
-  let actCue: ActId | null = null;
-  if (!waiting) for (const c of beats[lineIdx]?.cues ?? []) if ("act" in c) actCue = c.act;
-  const [acted, setActed] = useState<string | null>(null);
-  const acting = !!actCue && acted !== beatKey;
-  const actKey = useRef<((k: ActKey) => void) | null>(null);
-  const actEndAt = useRef(0);
-  // 답장(reply)에 보낼 글: 바로 다음 줄의 [나] 말풍선
-  const replyText = actCue ? chatOf(beats[lineIdx + 1])?.bubbles.join(" ") : undefined;
-  function finishAct(key: string) {
-    if (key !== beatKey || acted === beatKey) return;
-    actEndAt.current = performance.now();
-    setActed(beatKey);
-    next();
+  // opt 줄: 이 줄을 보여 준 채 대사창 안의 작은 버튼 두 개로 해 볼지 말지 고른다. 고르면 그 갈래의 첫 줄로.
+  // 점수·분기·선택 수와 상관없다. 자동 넘기기도 여기서는 멈춘다 (플레이어가 직접 고르는 것이므로)
+  const optAsk = !waiting ? beats[lineIdx]?.opt : undefined;
+  const opting = !!optAsk && opts[optAsk.id] === undefined;
+  function pickOpt(yes: boolean) {
+    if (!opting || !optAsk) return;
+    buzz(10);
+    setOpts((o) => ({ ...o, [optAsk.id]: yes }));
+    // 두 갈래 모두 대사가 한 줄 이상이라 다음 줄은 고른 갈래의 첫 줄이다 (coverage.ts가 확인)
+    setLineIdx((i) => i + 1);
   }
   // 매장 화면 위 연출: 앞 장면들에서 이어진 것(fxBase)에 이 장면의 지금 줄까지 fx 큐를 더한다.
   // 새 장(chapter)이 시작되면 비우고 시작한다. 줄이 아직 숨어 있는 동안(intro·wait 소리)은 그 줄의 큐를 미룬다
@@ -607,7 +600,7 @@ function Play({
   );
   useEffect(() => onFx(fx), [fx]);
   useEffect(() => () => onFx([]), []);
-  const asking = done && !waiting && !acting && !!node.question;
+  const asking = done && !waiting && !opting && !!node.question;
   // CCTV 모니터가 대사창에 가리지 않도록 대사창 높이를 잰다
   const panelRef = useRef<HTMLElement>(null);
   const [panelH, setPanelH] = useState(0);
@@ -645,18 +638,16 @@ function Play({
     }
   };
   const advanceRef = useRef(() => {});
-  // 플레이어 동작(act) 중이면 동작을 저절로 끝낸다 (ActPrompt가 끝난 모습을 잠깐 보여 주고 다음 줄로)
-  advanceRef.current = () => (acting ? actKey.current?.("auto") : advance());
+  advanceRef.current = () => advance();
   useEffect(() => {
-    if (!auto || waiting || seeking || asking) return;
+    if (!auto || waiting || seeking || asking || opting) return;
     const text = beats[lineIdx]?.text ?? "";
-    const ms = Math.min(AUTO_MAX_MS, AUTO_BASE_MS + text.length * AUTO_PER_CHAR_MS) + (acting ? ACT_AUTO_EXTRA_MS : 0);
-    const t = window.setTimeout(() => advanceRef.current(), ms);
+    const t = window.setTimeout(() => advanceRef.current(), Math.min(AUTO_MAX_MS, AUTO_BASE_MS + text.length * AUTO_PER_CHAR_MS));
     return () => window.clearTimeout(t);
-  }, [auto, node.id, lineIdx, waiting, seeking, asking, acting]);
+  }, [auto, node.id, lineIdx, waiting, seeking, asking, opting]);
 
   function advance() {
-    if (waiting || seeking || acting) return;
+    if (waiting || seeking || opting) return;
     next();
   }
 
@@ -688,8 +679,8 @@ function Play({
     }, ms);
   }
 
-  // 스페이스·엔터로 대사를 넘기고, 선택지는 1·2·3·4(숫자패드 포함)로 고른다.
-  // 선택지에서는 스페이스·엔터를 가로채지 않는다 (탭으로 고른 선택지 버튼을 엔터로 누를 수 있게)
+  // 스페이스·엔터로 대사를 넘기고, 선택지는 1·2·3·4(숫자패드 포함), 해 볼지 말지(opt)는 1·2로 고른다.
+  // 선택지·opt에서는 스페이스·엔터를 가로채지 않는다 (탭으로 고른 버튼을 엔터로 누를 수 있게)
   // Esc로 수칙 용지·CCTV 모달을 닫는다 (위에 뜬 수칙부터)
   useGameKeys((e) => {
     if (e.key === "Escape" && memoOpen) {
@@ -705,11 +696,13 @@ function Play({
       if (choice) pick(choice);
       return !!choice;
     }
+    if (opting) {
+      if (e.key !== "1" && e.key !== "2") return false;
+      pickOpt(e.key === "1");
+      return true;
+    }
     if (!isConfirm(e)) return false;
-    // 플레이어 동작 중이면 스페이스·엔터가 그 동작이 된다 (누르고 있기는 떼는 것을 ActPrompt가 받는다)
-    // 동작을 막 끝낸 직후의 연타는 다음 줄을 건너뛰지 않게 흘려보낸다
-    if (acting) actKey.current?.("down");
-    else if (performance.now() - actEndAt.current > ACT_KEY_GUARD_MS) advance();
+    advance();
     return true;
   });
 
@@ -757,12 +750,6 @@ function Play({
       {photo && (
         <div className="phone-layer" style={{ bottom: `${panelH + 24}px` }}>
           <PhoneScreen key={`${node.id}:${photo.at}`} id={photo.id} />
-        </div>
-      )}
-      {/* 플레이어 동작 (act 큐): 휴대폰 화면 자리 위, 대사창 바로 위에 */}
-      {acting && actCue && (
-        <div className="act-layer" style={{ bottom: `${panelH + 24}px` }}>
-          <ActPrompt key={beatKey} id={actCue} reply={replyText} keyRef={actKey} onDone={() => finishAct(beatKey)} />
         </div>
       )}
 
@@ -816,13 +803,30 @@ function Play({
                 i > 0 && ((!!who && chatOf(shown[i - 1])?.who === who) || (!!says && talkOf(shown[i - 1]) === says));
               return <Line key={`${node.id}-${shownFrom + i}`} beat={b} cont={cont} current={i === shown.length - 1} />;
             })}
-            {!waiting && !seeking && !acting && (
+            {!waiting && !seeking && !opting && (
               <span className="more" aria-hidden="true">
                 ■
               </span>
             )}
           </button>
-        ) : (
+        ) : null}
+        {!asking && opting && optAsk && (
+          // 해 볼지 말지: 질문 선택지보다 가볍게, 대사 바로 아래 작은 버튼 두 개 (1 = 해 본다, 2 = 그만둔다)
+          <div key={optAsk.id} className="opt" role="group" aria-label="선택 (결과에 영향 없음)">
+            <span className="opt-tag" aria-hidden="true">
+              선택
+            </span>
+            <button type="button" className="yes" onClick={() => pickOpt(true)}>
+              <span className="key">1</span>
+              {optAsk.yes}
+            </button>
+            <button type="button" className="no" onClick={() => pickOpt(false)}>
+              <span className="key">2</span>
+              {optAsk.no}
+            </button>
+          </div>
+        )}
+        {asking && (
           <div className="question">
             <div className="lines static">
               <Line beat={beats[beats.length - 1]} cont={false} current={false} />
