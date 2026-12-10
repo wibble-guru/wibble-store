@@ -81,84 +81,82 @@
   height: 100%;
 }
 
-.look {
+/* 화면 좌우 끝(PanoramaView EDGE_TAP)을 누르면 그쪽으로 돌아본다. 버튼 대신 마우스가 올라가면 그쪽 가장자리가 은은히 밝아진다 */
+.pano::before,
+.pano::after {
+  content: "";
   position: absolute;
-  top: 30%;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--btn-rim);
-  border-radius: 4px;
-  background: var(--btn-bg);
-  color: var(--retro-text);
-  font: 700 24px / 1 var(--retro-font);
-  text-shadow: var(--sub-shadow);
-}
-
-.look:hover,
-.look:focus-visible {
-  border-color: var(--lamp);
-  color: var(--lamp);
-}
-
-.look:focus-visible {
-  outline: 2px solid var(--lamp);
-  outline-offset: 2px;
-}
-
-.look:disabled {
+  top: 0;
+  bottom: 0;
+  width: 16%;
   opacity: 0;
   pointer-events: none;
+  transition: opacity 0.15s ease-out;
 }
 
-.look-prev {
-  left: 12px;
+.pano::before {
+  left: 0;
+  background: linear-gradient(to right, rgb(232 211 74 / 0.16), transparent);
 }
 
-.look-next {
-  right: 12px;
+.pano::after {
+  right: 0;
+  background: linear-gradient(to left, rgb(232 211 74 / 0.16), transparent);
 }
 
-/* 화면 좌우 끝(PanoramaView EDGE_TAP)을 눌러도 그쪽으로 돌아본다: 마우스가 올라가면 손가락 모양 + 그쪽 화살표를 밝게 */
 .pano.edge-prev,
 .pano.edge-next {
   cursor: pointer;
 }
 
-.pano.edge-prev .look-prev,
-.pano.edge-next .look-next {
-  border-color: var(--lamp);
-  color: var(--lamp);
+.pano.edge-prev::before,
+.pano.edge-next::after {
+  opacity: 1;
 }
 
-/* seek 큐: 찾아야 할 물건이 있는 쪽 화살표가 깜박이며 시선을 돌리도록 이끈다 */
-.look.nudge {
-  border-color: var(--lamp);
+/* seek 큐: 찾아야 할 물건이 있는 쪽 가장자리에 뜨는 힌트 (누르는 것은 아래 가장자리 영역) */
+.edge-hint {
+  position: absolute;
+  top: 38%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--lamp);
+  border-radius: 4px;
+  background: var(--btn-bg);
   color: var(--lamp);
-  animation: look-nudge 1.1s ease-in-out infinite;
+  font: 400 14px / 1.3 var(--retro-font);
+  text-shadow: var(--sub-shadow);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: edge-hint 1.2s ease-in-out infinite;
 }
 
-@keyframes look-nudge {
+.edge-hint.next {
+  right: 12px;
+}
+
+.edge-hint.prev {
+  left: 12px;
+  animation-name: edge-hint-prev;
+}
+
+@keyframes edge-hint {
   50% {
-    box-shadow: 0 0 14px 3px rgb(232 211 74 / 0.45);
-    translate: 3px 0;
+    box-shadow: 0 0 14px 3px rgb(232 211 74 / 0.4);
+    translate: 4px 0;
   }
 }
 
-.look-prev.nudge {
-  animation-name: look-nudge-prev;
-}
-
-@keyframes look-nudge-prev {
+@keyframes edge-hint-prev {
   50% {
-    box-shadow: 0 0 14px 3px rgb(232 211 74 / 0.45);
-    translate: -3px 0;
+    box-shadow: 0 0 14px 3px rgb(232 211 74 / 0.4);
+    translate: -4px 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .look.nudge {
+  .edge-hint {
     animation: none;
-    box-shadow: 0 0 14px 3px rgb(232 211 74 / 0.45);
   }
 }
 
