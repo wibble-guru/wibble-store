@@ -296,31 +296,6 @@ export const SFX_BUZZ: Partial<Record<SfxId, number | number[]>> = {
   "steps-behind": [30, 120, 30],
 };
 
-// ------------------------------------------------------------------ 플레이어 동작 (act 큐)
-
-/**
- * 대사 중간에 플레이어가 직접 하는 짧은 동작. 대사창 위(휴대폰 화면 자리)에 뜨고, 다 하면 다음 줄로 넘어간다 (view/ActPrompt.tsx).
- * 분기·점수와는 상관없다. 키보드는 스페이스·엔터, 자동 넘기기에서는 줄 시간 + 조금 뒤에 저절로 끝난다.
- * - tap: 깜박이는 자리를 한 번 누른다
- * - rub: 김 서린 유리를 문질러 닦는다 (스페이스·엔터는 세 번)
- * - hold: 누르고 있는다 (ms 동안, 심장 박동처럼 떨림). 일찍 떼면 처음부터
- * - swipe: 손잡이를 오른쪽 끝까지 민다
- * - reply: 메신저 입력칸의 답장을 눌러 보낸다. 보낼 글은 바로 다음 대사의 [나] 말풍선
- * sfx = 다 했을 때 내는 소리 (파일이 없으면 조용히)
- */
-type Act = { kind: "tap" | "rub" | "hold" | "swipe" | "reply"; label: string; desc: string; ms?: number; sfx?: SfxId; who?: string };
-export const ACTS = {
-  "pick-snack": { kind: "tap", label: "봉지 줍기", desc: "Q1: 통로에 떨어진 과자봉지를 눌러 줍는다", sfx: "snack-rustle" },
-  "reply-q1d": { kind: "reply", label: "답장 보내기", desc: "Q1-D: 점장 메시지에 답장을 보낸다", sfx: "msg-sent" },
-  "wipe-glass": { kind: "rub", label: "문질러서 바깥 유리 닦기", desc: "Q3: 냉장고 바깥 유리를 닦아 본다 (자국은 안쪽에 있어 지워지지 않는다)" },
-  "pick-phone": { kind: "tap", label: "휴대폰 집어 들기", desc: "Q4: 계산대 아래 휴대폰을 집어 든다" },
-  "reply-q4c": { kind: "reply", label: "답장 보내기", desc: "Q4-C: 점장 메시지에 답장을 보낸다", sfx: "msg-sent" },
-  "listen-door": { kind: "hold", label: "누른 채로 귀 기울이기", desc: "Q5: 화장실 문 앞에서 숨죽이고 듣는다", ms: 1800 },
-  "answer-call": { kind: "swipe", label: "밀어서 전화 받기", desc: "TRANSITION-03 → Q6: 점장의 전화를 받는다", who: "점장님" },
-} satisfies Record<string, Act>;
-export type ActId = keyof typeof ACTS;
-export type ActDef = Act;
-
 // ------------------------------------------------------------------ 환경음 (반복)
 
 /**
@@ -399,9 +374,8 @@ export type Speaker = keyof typeof SPEAKERS;
  *   눌러 열어야 다음 줄로 넘어간다. 그 물건이 화면 밖이면 그쪽 가장자리에 「오른쪽을 눌러 돌아보기」 힌트가 뜬다.
  *   연 용지는 다음 memo 큐(보통 { memo: false })까지, 연 CCTV(대기 화면)는 다음 cctv 큐(보통 { cctv: null })까지 열려 있다
  * - turn: 이 줄에서 진행을 멈추고, 플레이어가 직접 그 방향(Spot)으로 돌아봐야 다음 줄로 넘어간다. 그쪽 가장자리에 힌트가 뜬다.
+ * - look: 이 줄이 뜰 때 시선을 그 방향(Spot)으로 돌린다. 멈추지 않는다 (플레이어가 고른 행동을 따라 고개를 돌릴 때)
  *   (튜토리얼: 오른쪽 계산대 끝에서 수칙을 다 본 뒤 매장 안쪽으로 다시 돌아보게)
- * - act: 이 줄을 보여 준 채 진행을 멈추고, 플레이어가 그 동작(ACTS: 누르기·문지르기·누르고 있기·밀기·답장)을 해야 다음 줄로 넘어간다.
- *   스페이스·엔터로도 하고, 자동 넘기기에서는 줄 시간 + ACT_AUTO_EXTRA_MS 뒤에 저절로 끝난다. 질문 장면의 마지막 줄에는 두지 않는다
  * - who: 바로 다음 대사를 말하는 사람. 대사창에 이름표로 붙는다
  * - ink: 바로 다음 대사를 손글씨 색으로 보여 준다 (red = 빨간 볼펜)
  * - door: 출입문이 열리고 닫힌다. 문 소리와 문 너머 바깥 빗소리를 크로스페이드로 묶어 낸다 (src/door.ts).
@@ -440,7 +414,7 @@ export type Cue =
   | { memo: boolean }
   | { seek: "memo" | "cctv" }
   | { turn: Spot }
-  | { act: ActId }
+  | { look: Spot }
   | { who: Speaker }
   | { ink: "red" }
   | { door: "open" | "close" }

@@ -9,90 +9,92 @@ type Props = {
   onStart: () => void;
 };
 
-/** 출근 카드를 찍고(도장 02:00) 실제로 시작하기까지의 시간 */
-const PUNCH_MS = 950;
+/** 메뉴를 고르고 화면이 꺼질 때까지(테이프가 끊기는 연출) */
+const CUT_MS = 520;
+
+/** 녹화 화면 시계는 새벽 1시 59분 52초에서 출발해 곧 02:00을 넘긴다 */
+const CLOCK_START = 1 * 3600 + 59 * 60 + 52;
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
+const pad = (n: number) => String(n).padStart(2, "0");
+
+function clock(sec: number) {
+  const h = Math.floor(sec / 3600) % 24;
+  const m = Math.floor(sec / 60) % 60;
+  const s = sec % 60;
+  return `${pad(h)}:${pad(m)}:${pad(s)}`;
+}
+
 /**
- * 시작 화면: 깜빡이는 간판 + 빗줄기 + 출근 카드.
- * 할 일은 하나, 출근 카드를 누르면 카드가 기계에 찍히고 02:00이 찍힌 뒤 근무가 시작된다.
+ * 시작 화면: 매장 CCTV 녹화 화면 위에 제목과 메뉴 한 줄.
+ * 야간 근무 공포 게임·아날로그 호러의 관례(화면 구석의 REC·카메라 번호·시각, 왼쪽 아래의 작은 글자 메뉴)를 따른다.
+ * 할 일은 하나, "근무 시작"을 고르면 화면이 끊기고 근무가 시작된다.
  * (스페이스·엔터는 App의 게임 키가 바로 시작한다)
  */
 export function TitleScreen({ questions, minutes, onStart }: Props) {
-  const [punched, setPunched] = useState(false);
+  const [cut, setCut] = useState(false);
+  const [sec, setSec] = useState(CLOCK_START);
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  const punch = () => {
-    if (punched) return;
+  useEffect(() => {
+    const id = window.setInterval(() => setSec((s) => s + 1), 1000);
+    return () => {
+      window.clearInterval(id);
+      window.clearTimeout(timer.current);
+    };
+  }, []);
+
+  const start = () => {
+    if (cut) return;
     if (reducedMotion()) {
       onStart();
       return;
     }
-    setPunched(true);
-    navigator.vibrate?.(25);
-    timer.current = window.setTimeout(onStart, PUNCH_MS);
+    setCut(true);
+    navigator.vibrate?.(20);
+    timer.current = window.setTimeout(onStart, CUT_MS);
   };
 
   return (
-    <div className={`ts${punched ? " is-punched" : ""}`}>
-      <div className="ts-rain" aria-hidden="true" />
+    <div className={`ts${cut ? " is-cut" : ""}`}>
+      <div className="ts-noise" aria-hidden="true" />
       <div className="ts-scan" aria-hidden="true" />
 
+      {/* 녹화기 화면 표시(OSD): 위 왼쪽 REC·카메라, 위 오른쪽 날짜·시각 */}
+      <div className="ts-osd" aria-hidden="true">
+        <span className="ts-rec">
+          <i className="ts-rec-dot" />
+          REC
+        </span>
+        <span className="ts-cam">CAM 01 카운터</span>
+        <span className="ts-time">
+          12-11 <b>{clock(sec)}</b>
+        </span>
+      </div>
+
       <section className="ts-body" aria-labelledby="ts-title">
-        <p className="ts-eyebrow">WIBBLE NIGHT SHIFT</p>
+        <h1 id="ts-title" className="ts-title">
+          심야 편의점
+        </h1>
+        <p className="ts-sub">마지막 손님</p>
 
-        <div className="ts-sign">
-          <span className="ts-24h" aria-hidden="true">24H</span>
-          <h1 id="ts-title" className="ts-neon">
-            심야 <span className="ts-flicker">편</span>의점
-          </h1>
-          <p className="ts-sub">마지막 손님</p>
-        </div>
+        <p className="ts-hook">새벽 2시. 오늘 밤은 혼자다.</p>
 
-        <p className="ts-hook">
-          새벽 2시, 혼자 남은 편의점.
+        <nav className="ts-menu" aria-label="시작 메뉴">
+          <button className="ts-start" type="button" data-native-keys onClick={start} disabled={cut}>
+            <span className="ts-cursor" aria-hidden="true">
+              ▶
+            </span>
+            근무 시작
+          </button>
+        </nav>
+
+        <p className="ts-info">
+          선택 {questions}번 · 약 {minutes}분 · 16가지 유형
           <br />
-          이상한 일이 생기면 당신은 무엇부터 할까?
+          소리를 켜고 하세요
         </p>
-
-        {/* 출근 카드: 화면의 유일한 행동. 누르면 카드가 찍히고 근무가 시작된다 */}
-        <button className="ts-card" type="button" data-native-keys onClick={punch} disabled={punched} aria-label="출근 카드 찍고 근무 시작">
-          <span className="ts-card-head">
-            <span>출근 카드</span>
-            <span className="ts-card-no">No. 0200</span>
-          </span>
-          <span className="ts-card-rows" aria-hidden="true">
-            <span className="ts-card-row">
-              <span>근무</span>
-              <span>야간 · 혼자</span>
-            </span>
-            <span className="ts-card-row">
-              <span>출근</span>
-              <span className="ts-card-slot">
-                <span className="ts-card-stamp">02:00</span>
-              </span>
-            </span>
-            <span className="ts-card-row">
-              <span>퇴근</span>
-              <span>06:00 예정</span>
-            </span>
-          </span>
-          <span className="ts-card-meta" aria-hidden="true">
-            선택 {questions}번 · 약 {minutes}분
-          </span>
-          <span className="ts-card-cta" aria-hidden="true">
-            {punched ? "출근 완료" : "▶ 눌러서 출근하기"}
-          </span>
-        </button>
-        <p className="ts-sr">선택 {questions}번, 약 {minutes}분이 걸려요.</p>
-
-        <p className="ts-sound">
-          <span className="ts-sound-icon" aria-hidden="true" />
-          이어폰을 끼고 소리를 켜면 더 무서워요
-        </p>
-        <p className="ts-foot">선택으로 알아보는 나의 위기 대처 유형 · 16가지</p>
       </section>
     </div>
   );

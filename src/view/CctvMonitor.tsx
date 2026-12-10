@@ -112,8 +112,8 @@ function crop(cam: CamId) {
  * 이 장면이 뜨면 지직거리며 얼굴이 화면 가득 확 다가왔다가 다시 튕겨 나간다 (cctv-scare.css, 소리·진동은 useScareBuzz). 동작 줄이기 설정이면 그대로 둔다.
  */
 const FACE: Partial<Record<ShotId, { x: number; y: number }>> = {
-  "q8-live-up": { x: 39.6, y: 10.7 },
-  "q8b-save": { x: 39.6, y: 10.7 },
+  "q8-live-up": { x: 41.6, y: 24.9 },
+  "q8b-save": { x: 41.6, y: 24.9 },
 };
 
 const pad = (n: number) => String(((n % 60) + 60) % 60).padStart(2, "0");

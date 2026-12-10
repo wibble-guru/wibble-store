@@ -7,7 +7,17 @@
  * - 4가지 엔딩 분포
  * - 공유 카드에서 유형 이름과 설명이 잘리지 않는지
  */
-import { applyChoice, decideType, enterNode, newGame, nextOf, type GameState } from "../src/game/engine.ts";
+import {
+  applyChoice,
+  decideType,
+  enterNode,
+  newGame,
+  nextOf,
+  resolveLines,
+  type GameState,
+  type Line,
+  type Opt,
+} from "../src/game/engine.ts";
 import { NODES, START, TYPES } from "../src/game/script.ts";
 
 const errors: string[] = [];
@@ -16,6 +26,32 @@ for (const node of Object.values(NODES)) {
   const nexts = [...next, ...(node.question?.choices.map((c) => c.next) ?? [])].filter(Boolean) as string[];
   for (const id of nexts) if (id !== "RESULT" && !NODES[id]) errors.push(`${node.id} → 없는 장면 ${id}`);
   if (!node.next && !node.question) errors.push(`${node.id}: 다음 장면도 질문도 없음`);
+}
+
+// 해 볼지 말지(opt 줄): id가 겹치지 않고, 두 갈래 모두 바로 보이는 대사가 있고(고르면 다음 줄 = 고른 갈래의 첫 줄),
+// 앞에 대사가 있어 그 줄에 붙고, 그 줄이 찾기(seek·turn) 줄이 아닌지. 점수·분기에는 끼어들 수 없다 (저장 변수를 바꾸지 않음)
+const optIds = new Set<string>();
+const optsIn = (ls: Line[]): Opt[] =>
+  ls.flatMap((l): Opt[] => {
+    if (typeof l === "string") return [];
+    if ("opt" in l) return [l, ...optsIn(l.ifYes), ...optsIn(l.ifNo)];
+    if ("if" in l) return optsIn(l.lines);
+    if ("slot" in l) return l.options.flatMap((o) => optsIn(o.lines));
+    return [];
+  });
+for (const node of Object.values(NODES)) {
+  const opts = optsIn(node.lines);
+  for (const o of opts) {
+    if (optIds.has(o.opt)) errors.push(`${node.id}: opt id ${o.opt}가 겹침`);
+    optIds.add(o.opt);
+    if (!o.yes.trim() || !o.no.trim()) errors.push(`${node.id} ${o.opt}: 버튼 글이 비어 있음`);
+    if (!o.ifYes.some((l) => typeof l === "string") || !o.ifNo.some((l) => typeof l === "string"))
+      errors.push(`${node.id} ${o.opt}: 두 갈래 모두 조건 없는 대사가 한 줄 이상 있어야 함`);
+  }
+  const asks = resolveLines(node.lines, "all").filter((b) => b.opt);
+  if (asks.length !== opts.length) errors.push(`${node.id}: 앞에 대사가 없는 opt 줄이 있음`);
+  for (const b of asks)
+    if (b.cues.some((c) => "seek" in c || "turn" in c)) errors.push(`${node.id} ${b.opt!.id}: 찾기(seek·turn) 줄에는 opt를 붙이지 않음`);
 }
 
 const typeCount = new Map<string, number>();
