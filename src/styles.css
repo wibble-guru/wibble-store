@@ -319,12 +319,9 @@
   bottom: max(16px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   width: min(100% - 24px, 720px);
-  /* 높이 고정: 대사 길이·선택지 수에 따라 대사창이 커졌다 줄었다 하지 않게 한다.
-   * 가장 긴 문항(Q8-IN, 375×812 세로 화면)이 다 들어가는 높이. 넘치는 것은 아래 .lines·.question이 처리한다 */
-  height: min(340px, 50%);
+  max-height: 72%;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   font-family: var(--retro-font);
   color: var(--sub-ink);
   text-shadow: var(--sub-shadow);
@@ -344,15 +341,12 @@
   pointer-events: none;
 }
 
-/* 대사는 아래에 붙여 쌓고, 고정 높이를 넘는 앞 줄은 위쪽에서 잘린다 (지금 줄은 언제나 맨 아래) */
 .lines {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
   display: grid;
   align-content: end;
   gap: 8px;
+  min-height: 148px;
   width: 100%;
   padding: 20px 22px 28px;
   border: 0;
@@ -367,8 +361,7 @@
 }
 
 .lines.static {
-  flex: none;
-  overflow: visible;
+  min-height: 0;
   padding-bottom: 4px;
 }
 
@@ -702,8 +695,6 @@
 }
 
 .question {
-  flex: 0 1 auto;
-  min-height: 0;
   display: grid;
   gap: 10px;
   padding: 0 14px 14px;
@@ -805,7 +796,6 @@
 @media (min-aspect-ratio: 5/4) {
   .panel {
     width: min(100% - 48px, 960px);
-    height: min(240px, 40%);
   }
   .choices {
     grid-template-columns: 1fr 1fr;
@@ -1701,7 +1691,6 @@
  * 점수·분기와 상관없는 작은 선택. 질문 선택지보다 가볍게: 대사창 안, 대사 바로 아래에 작은 버튼 두 개.
  * .lines 아래쪽 여백(■ 자리)을 끌어 올려 대사에 붙인다 */
 .opt {
-  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
