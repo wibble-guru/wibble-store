@@ -235,6 +235,12 @@ function debugResultPhase(): Phase {
   return { kind: "result", type, state, sent: false };
 }
 
+/** 개발용: ?debugNode=Q5 이면 근무를 시작할 때 그 장면부터 연다 (앞 선택의 조건 변수는 비어 있다) */
+function debugStartNode(): string {
+  const id = import.meta.env.DEV ? new URLSearchParams(location.search).get("debugNode") : null;
+  return id && NODES[id] ? id : START;
+}
+
 /** 한 판에 하는 선택 수 (진실 공개 선택 제외. scripts/coverage.ts가 모든 경로에서 확인한다) */
 const QUESTION_COUNT = 8;
 /** 타이틀에 적는 예상 소요 시간(분). 한 판 약 260줄 기준 */
@@ -319,7 +325,7 @@ function Play({
   doorShown: boolean;
   onFinish: (s: GameState) => void;
 }) {
-  const [game, setGame] = useState(() => newGame(START));
+  const [game, setGame] = useState(() => newGame(debugStartNode()));
   const [lineIdx, setLineIdx] = useState(0);
   const [clock, setClock] = useState("02:00");
   const [place, setPlace] = useState<Place>("inside");
@@ -494,6 +500,7 @@ function Play({
     for (const c of cues) {
       // 큰 소리에는 휴대폰도 짧게 떤다 (media.ts SFX_BUZZ)
       if ("sfx" in c && SFX_BUZZ[c.sfx]) buzz(SFX_BUZZ[c.sfx]!);
+      if ("look" in c) onLook(SPOTS[c.look]);
       const played = runSound(c, onLook);
       if (!played || !("sfx" in c)) continue;
       sounds.push(played.done);

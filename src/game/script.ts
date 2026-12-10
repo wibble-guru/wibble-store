@@ -781,7 +781,7 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
           yes: "문 밖을 내다본다",
           no: "보지 않는다",
           ifYes: [
-            "당신은 카운터에서 몸을 빼 유리문 쪽을 내다본다.",
+            { look: "door" }, "당신은 카운터에서 몸을 빼 유리문 쪽을 내다본다.",
             "처마 아래에는 아무도 없다. 빗물만 떨어진다.",
             { sfx: "door-open" }, { doorView: "open" }, "그때 자동문이 혼자 열린다.",
             "빗소리가 잠깐 매장 안으로 들어왔다가, 문이 다시 닫힌다.",
