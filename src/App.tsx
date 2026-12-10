@@ -187,7 +187,7 @@ export function App() {
       )}
 
       {status === "ready" && phase.kind === "title" && (
-        <TitleScreen questions={QUESTION_COUNT} minutes={PLAY_MINUTES} onStart={() => setPhase({ kind: "play" })} />
+        <TitleScreen onStart={() => setPhase({ kind: "play" })} />
       )}
 
       {phase.kind === "play" && (
@@ -243,8 +243,6 @@ function debugStartNode(): string {
 
 /** 한 판에 하는 선택 수 (진실 공개 선택 제외. scripts/coverage.ts가 모든 경로에서 확인한다) */
 const QUESTION_COUNT = 8;
-/** 타이틀에 적는 예상 소요 시간(분). 한 판 약 260줄 기준 */
-const PLAY_MINUTES = 8;
 
 /** 자동 넘기기: 켜 둔 상태를 기억하는 키와 한 줄을 보여 주는 시간 (기본 + 글자당, 최대) */
 const AUTO_KEY = "store:auto";
