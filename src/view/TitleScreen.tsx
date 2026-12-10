@@ -5,14 +5,14 @@ type Props = {
   onStart: () => void;
 };
 
-/** 메뉴를 고르고 화면이 꺼질 때까지(테이프가 끊기는 연출) */
-const CUT_MS = 520;
+/** 메뉴를 고르고 화면이 어두워질 때까지 (title-screen.css의 ts-off와 같게) */
+const CUT_MS = 220;
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 /**
  * 시작 화면: 어둡게 깐 매장 위에 제목(로고)과 시작 버튼만 둔다.
- * 할 일은 하나, "근무 시작"을 고르면 화면이 끊기고 근무가 시작된다.
+ * 할 일은 하나, "근무 시작"을 고르면 화면이 짧게 어두워지고 근무가 시작된다.
  * (스페이스·엔터는 App의 게임 키가 바로 시작한다)
  */
 export function TitleScreen({ onStart }: Props) {

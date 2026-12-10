@@ -16,10 +16,39 @@ type Props = {
 /** 네 성향 축의 이름 (기획서 7절: 원칙 P · 탐색 T · 행동 A · 소통 S) */
 const TRAIT_LABEL: Record<Trait, string> = { P: "원칙", T: "탐색", A: "행동", S: "소통" };
 
-/** 영수증 한 줄이 찍히는 간격과, 다 찍힌 뒤 판정 도장까지 기다리는 시간 */
-const PRINT_STEP_MS = 190;
-const PRINT_HEAD_MS = 900;
-const PRINT_TAIL_MS = 1000;
+/** 영수증 한 줄이 찍히는 간격과, 다 찍힌 뒤 결과를 펼치기까지 기다리는 시간 (8줄이면 모두 합쳐 1.3초쯤) */
+const PRINT_STEP_MS = 80;
+const PRINT_HEAD_MS = 250;
+const PRINT_TAIL_MS = 400;
+
+/** 가상의 가게 정보 (실제 편의점 브랜드를 흉내 내지 않는다. 지점명은 일부러 지워져 있다) */
+const STORE_NAME = "심야 편의점";
+const STORE_BRANCH = "○○점";
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** 유형 번호로 늘 같은 모양이 나오는 장식용 바코드 (읽히는 코드가 아니다) */
+function Barcode({ code, className }: { code: string; className?: string }) {
+  let seed = [...code].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 2166136261);
+  const bars = [
+    [0, 1],
+    [2, 1],
+  ];
+  let x = 4;
+  while (x < 88) {
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+    const w = 1 + ((seed >>> 16) % 3);
+    bars.push([x, w]);
+    x += w + 1 + ((seed >>> 22) % 2);
+  }
+  bars.push([x, 1], [x + 2, 1]);
+  return (
+    <svg className={className} viewBox={`0 0 ${x + 3} 10`} preserveAspectRatio="none" aria-hidden="true">
+      {bars.map(([bx, w]) => (
+        <rect key={bx} x={bx} width={w} height="10" />
+      ))}
+    </svg>
+  );
+}
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -31,10 +60,10 @@ export function ResultReport({ type, picks, embedded, sent, onContinue }: Props)
   const report = resultReports[type.id];
 
   // 그날 밤의 선택: 점수가 붙은(주요) 선택만, 장면 시각·제목과 함께
-  const choices = picks.flatMap(({ node, key, main }) => {
+  const choices = picks.flatMap(({ node, key, main, sub }) => {
     const scene = NODES[node];
     const choice = main && scene.question?.choices.find((option) => option.key === key);
-    return choice ? [{ node, time: scene.time ?? "", title: scene.title ?? "", text: choice.label, main }] : [];
+    return choice ? [{ node, time: scene.time ?? "", title: scene.title ?? "", text: choice.label, main, sub }] : [];
   });
 
   // 성향 축 점수: 선택마다 주요 +2 · 보조 +1 (engine.applyChoice와 같은 계산)
@@ -118,13 +147,18 @@ export function ResultReport({ type, picks, embedded, sent, onContinue }: Props)
     pickTab(tab + step, true);
   };
 
+  const no = pad2(type.no);
+
   if (!revealed) {
     return (
       <section className="store-reveal" role="status" onClick={() => setRevealed(true)}>
         <p className="store-reveal-time">06:00</p>
         <p className="store-reveal-end">근무 종료</p>
         <div className="store-receipt" aria-label="근무 일지를 정리하는 중">
-          <p className="store-receipt-head">심야 편의점 · 근무 일지</p>
+          <p className="store-receipt-head">
+            <strong>{STORE_NAME} {STORE_BRANCH}</strong>
+            <span>근무 일지 출력</span>
+          </p>
           <p className="store-receipt-row">
             <span>02:00</span>
             <span>출근</span>
@@ -147,78 +181,140 @@ export function ResultReport({ type, picks, embedded, sent, onContinue }: Props)
 
   return (
     <section className="store-report" aria-labelledby="store-result-title" tabIndex={0}>
-      {/* 결과 카드: 공유 카드와 같은 내용을 한 장에 (스크린샷 한 번으로 공유되도록) */}
+      {/* 결과 카드: 진열대 가격표처럼. 공유 카드와 같은 내용을 한 장에 (스크린샷 한 번으로 공유되도록) */}
       <header className="store-result-card">
         <p className="store-result-strip">
-          <span>심야 편의점 · 근무자 판정서</span>
-          <span>No.{String(type.no).padStart(2, "0")}</span>
+          <span>{STORE_NAME} · 근무자 판정서</span>
+          <span>No.{no}</span>
         </p>
-        <p className="store-result-intro">{SHARE_INTRO}</p>
-        <div className="store-result-name">
-          <p className="store-result-emoji" aria-hidden="true">{share.emoji}</p>
-          <h1 id="store-result-title" ref={title} tabIndex={-1}>{type.name}</h1>
-          <p className="store-result-combo">{type.combo} · {type.desc}</p>
-          <span className="store-result-stamp" aria-hidden="true">판정</span>
-        </div>
-        <p className="store-result-hook">“{share.hook}”</p>
 
-        <ul className="store-result-axes" aria-label="성향 점수">
-          {TRAITS.map((t, i) => (
-            <li key={t} className={t === first ? "is-main" : t === second ? "is-sub" : undefined}>
-              <span className="store-axis-label">{TRAIT_LABEL[t]}</span>
-              <span className="store-axis-track">
-                <span className="store-axis-fill" style={{ width: `${(scores[t] / top) * 100}%`, animationDelay: `${0.5 + i * 0.12}s` }} />
-              </span>
-              <span className="store-axis-score">{scores[t]}</span>
-            </li>
+        <div className="store-result-name">
+          <p className="store-result-emoji" aria-hidden="true">
+            {share.emoji}
+          </p>
+          <div className="store-result-label">
+            <p className="store-result-intro">{SHARE_INTRO}</p>
+            <h1 id="store-result-title" ref={title} tabIndex={-1}>
+              {type.name}
+            </h1>
+            <p className="store-result-combo">
+              {type.combo} · {type.desc}
+            </p>
+          </div>
+        </div>
+
+        <div className="store-result-facts">
+          <h2 className="store-facts-head">성향정보</h2>
+          <ul className="store-result-axes" aria-label="성향 점수">
+            {TRAITS.map((t) => (
+              <li key={t} className={t === first ? "is-main" : t === second ? "is-sub" : undefined}>
+                <span className="store-axis-label">{TRAIT_LABEL[t]}</span>
+                <span className="store-axis-track">
+                  <span className="store-axis-fill" style={{ width: `${(scores[t] / top) * 100}%` }} />
+                </span>
+                <span className="store-axis-score">{scores[t]}점</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <ul className="store-result-tags" aria-label="해시태그">
+          {share.hashtags.map((tag) => (
+            <li key={tag}>#{tag}</li>
           ))}
         </ul>
 
-        <ul className="store-result-tags" aria-label="해시태그">
-          {share.hashtags.map((tag) => <li key={tag}>#{tag}</li>)}
-        </ul>
         <div className="store-result-match">
-          <p>
+          <p className="is-good">
+            <span className="store-match-badge" aria-hidden="true">1+1</span>
             <span>같이 근무하면 든든한</span>
-            <strong>{SHARE[share.good].emoji} {nameOf(share.good)}</strong>
+            <strong>
+              {SHARE[share.good].emoji} {nameOf(share.good)}
+            </strong>
           </p>
-          <p>
+          <p className="is-bad">
+            <span className="store-match-badge" aria-hidden="true">진열 금지</span>
             <span>같은 조는 피하고 싶은</span>
-            <strong>{SHARE[share.bad].emoji} {nameOf(share.bad)}</strong>
+            <strong>
+              {SHARE[share.bad].emoji} {nameOf(share.bad)}
+            </strong>
           </p>
         </div>
       </header>
 
-      {/* 그날 밤의 기록: 고른 선택을 시각 순서대로 */}
+      {/* 그날 밤의 기록: 고른 선택을 POS 영수증 품목처럼 시각 순서대로 */}
       {choices.length > 0 && (
         <section className="store-night" aria-labelledby="store-night-title">
-          <h2 id="store-night-title">그날 밤의 기록</h2>
-          <ol className="store-night-line">
-            <li className="store-night-cap">
-              <time>02:00</time>
-              <p>출근</p>
-            </li>
-            {choices.map(({ node, time, title: sceneTitle, text, main }, i) => (
-              <li key={node} style={{ animationDelay: `${0.15 + i * 0.08}s` }}>
-                <time>{time}</time>
-                <div>
-                  <p className="store-night-scene">
-                    {sceneTitle}
-                    <span className={`store-night-trait trait-${main}`}>{TRAIT_LABEL[main!]}</span>
-                  </p>
-                  <p className="store-night-pick">{text}</p>
-                </div>
+          <div className="store-night-paper">
+            <div className="store-night-head">
+              <p className="store-night-store">
+                {STORE_NAME} {STORE_BRANCH}
+              </p>
+              <h2 id="store-night-title">그날 밤의 기록</h2>
+              <p className="store-night-meta">
+                <span>근무자: 당신</span>
+                <span>02:00~06:00</span>
+              </p>
+              <p className="store-night-meta">
+                <span>방문 손님</span>
+                <span>
+                  <s>2</s> 3명
+                </span>
+              </p>
+            </div>
+
+            <ol className="store-night-line">
+              <li className="store-night-cap">
+                <time>02:00</time>
+                <p>출근</p>
               </li>
-            ))}
-            <li className="store-night-cap">
-              <time>06:00</time>
-              <p>퇴근 · {report.quote}</p>
-            </li>
-          </ol>
+              {choices.map(({ node, time, title: sceneTitle, text, main, sub }) => (
+                <li key={node}>
+                  <time>{time}</time>
+                  <div>
+                    <p className="store-night-scene">
+                      <span>{sceneTitle}</span>
+                      <span className={`store-night-trait trait-${main}`}>{TRAIT_LABEL[main!]}</span>
+                    </p>
+                    <p className="store-night-pick">{text}</p>
+                    <p className="store-night-points" aria-hidden="true">
+                      {TRAIT_LABEL[main!]} +2{sub ? ` · ${TRAIT_LABEL[sub]} +1` : ""}
+                    </p>
+                  </div>
+                </li>
+              ))}
+              <li className="store-night-cap">
+                <time>06:00</time>
+                <p>퇴근 · {report.quote}</p>
+              </li>
+            </ol>
+
+            <dl className="store-night-sum" aria-hidden="true">
+              {TRAITS.map((t) => (
+                <div key={t} className={t === first || t === second ? "is-top" : undefined}>
+                  <dt>{TRAIT_LABEL[t]} 적립</dt>
+                  <dd>{scores[t]}P</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="store-night-total">
+              <span>오늘의 판정</span>
+              <strong>{type.name}</strong>
+            </p>
+            <p className="store-night-misprint">
+              <span>05:5▒ 마지막 손님 결제</span>
+              <span>확인 불가</span>
+            </p>
+            <div className="store-night-foot">
+              <Barcode className="store-barcode" code={`${type.id}-night`} />
+              <span aria-hidden="true">교환·환불 불가 · 영수증을 버리지 마세요</span>
+              <p className="store-night-pen">한 명 더 있었음</p>
+            </div>
+          </div>
         </section>
       )}
 
-      {/* 분석: 길게 늘어놓지 않고 탭으로 나눈다 */}
+      {/* 분석: 길게 늘어놓지 않고 탭(진열대 칸 이름표)으로 나눈다 */}
       <section className="store-analysis" aria-label="근무 기록 분석">
         <div className="store-tabs" role="tablist" aria-label="분석 항목" onKeyDown={onTabKey}>
           {tabs.map(({ id, label }, i) => (

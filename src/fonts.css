@@ -1,0 +1,44 @@
+/* 글꼴 체계 — 세 가족, 역할별 하나씩.
+ *
+ * --font-display  Galmuri11 Bold (픽셀, 갈무리)      제목·게임 로고·큰 제목.     src/assets/fonts/galmuri-OFL.txt
+ * --font-body     SUIT Variable (산세리프, 가변 100–900)  대사·UI 문장·문서.     boilerplate base.css 가 이미 번들(추가 용량 0)
+ * --font-mono     GalmuriMono11 (픽셀 고정폭, 갈무리)  시각·CCTV 타임스탬프·영수증/POS 숫자.  src/assets/fonts/galmuri-OFL.txt
+ *
+ * Galmuri: Copyright (c) 2019–2025 Lee Minseo, Reserved Font Name "Galmuri", SIL OFL 1.1.
+ *          npm galmuri@2.40.3 dist/ (https://github.com/quiple/galmuri) 원본 woff2 를 그대로 씀.
+ * SUIT:    SIL OFL 1.1, @wibble-guru/boilerplate 의 assets/fonts/SUIT-LICENSE.txt.
+ *
+ * styles.css 뒤에 import 한다(main.tsx). styles.css :root 의 --retro-font / --sans-font 를
+ * 이기도록 :root:root 로 한 단계 더 구체적으로 쓴다. */
+
+/* 갈무리11 굵게: 한글 음절 11,172자 + 영문·숫자(가나·한자 없음이라 167KB).
+ * 굵은 글꼴 하나뿐이라 400~900 어느 굵기로 불러도 이 글꼴을 쓰게 해 합성 볼드를 막는다 */
+@font-face {
+  font-family: "Galmuri11 Display";
+  src: url("./assets/fonts/Galmuri11-Bold.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 갈무리모노11: 영문·숫자 반각, 한글 전각 고정폭(490KB). 숫자가 같은 너비라 시계·금액이 흔들리지 않는다.
+ * 굵은 글꼴이 없어 700으로 불러도 이 글꼴 그대로 쓰게 해 픽셀이 뭉개지는 합성 볼드를 막는다 */
+@font-face {
+  font-family: "GalmuriMono11";
+  src: url("./assets/fonts/GalmuriMono11.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root:root {
+  --font-display: "Galmuri11 Display", "Galmuri11", "Apple SD Gothic Neo", "Malgun Gothic",
+    sans-serif;
+  --font-body: "SUIT Variable", "SUIT", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-mono: "GalmuriMono11", GulimChe, ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* 예전 이름을 새 체계에 잇는다: 픽셀 글자는 갈무리모노, 산세리프는 본문 글꼴 */
+  --retro-font: var(--font-mono);
+  --sans-font: var(--font-body);
+}
