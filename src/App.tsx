@@ -12,6 +12,7 @@ import {
   type Choice,
   type GameState,
   type PersonalityType,
+  type Spot,
 } from "./game/engine";
 import {
   AMB,
@@ -80,6 +81,8 @@ export function App() {
   const [onMemo, setOnMemo] = useState<(() => void) | null>(null);
   // 플레이어가 직접 찾아 눌러야 하는 물건 (seek 큐)
   const [seek, setSeek] = useState<SpotKey | null>(null);
+  // 플레이어가 직접 돌아봐야 하는 방향 (turn 큐)과 다 돌아봤을 때 할 일
+  const [turn, setTurn] = useState<TurnRequest | null>(null);
   // 자동문이 열려 있는지 (door 큐). 열려 있으면 매장 화면에 문이 열린 그림을 겹친다. 진행이 끝나면 닫힌다
   const [doorOpen, setDoorOpen] = useState(false);
   // door: "close"는 그 줄의 문 소리가 끝날 때 닫는다. 그 사이 다른 door 큐가 오면 앞의 닫기는 버린다
@@ -156,6 +159,8 @@ export function App() {
           onMonitor={onMonitor ?? undefined}
           onMemo={onMemo ?? undefined}
           seek={seek}
+          turnTo={turn?.deg ?? null}
+          onTurned={turn?.done}
           doorOpen={doorOpen || doorPeek > 0}
         />
       )}
@@ -188,6 +193,7 @@ export function App() {
           onMonitor={(fn) => setOnMonitor(() => fn)}
           onMemo={(fn) => setOnMemo(() => fn)}
           onSeek={setSeek}
+          onTurn={setTurn}
           onDoor={setDoor}
           onDoorPeek={peekDoor}
           doorShown={doorOpen || doorPeek > 0}
@@ -209,6 +215,35 @@ export function App() {
     </main>
   );
 }
+
+/** "CHAPTER 01. 사소한 이상현상" → { no: "01", name: "사소한 이상현상" }. 형식이 다르면 null */
+function chapterParts(chapter: string): { no: string; name: string } | null {
+  const m = /^CHAPTER\s+(\d+)\.?\s*(.*)$/.exec(chapter);
+  return m ? { no: m[1], name: m[2] } : null;
+}
+
+/** 장 타이틀 카드가 떠 있는 시간 (styles.css .chapter-card 애니메이션과 맞춘다) */
+const CHAPTER_CARD_MS = 3400;
+
+/** 새 장이 시작될 때 화면 가운데에 잠깐 띄우는 타이틀 카드. 누르는 것은 막지 않는다 */
+function ChapterCard({ no, name }: { no: string; name: string }) {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setOn(false), CHAPTER_CARD_MS);
+    return () => window.clearTimeout(t);
+  }, []);
+  if (!on) return null;
+  return (
+    <div className="chapter-card" role="status">
+      <span className="chapter-no">CHAPTER {no}</span>
+      <span className="chapter-rule" aria-hidden="true" />
+      <span className="chapter-name">{name}</span>
+    </div>
+  );
+}
+
+/** turn 큐: 돌아봐야 하는 방향(도)과 다 돌아봤을 때 부를 것 */
+type TurnRequest = { deg: number; done: () => void };
 
 /** 첫 그림 요청이 오래 걸려도 후반 자산 예열을 시작한다 */
 const PRELOAD_WAIT_MS = 8_000;
@@ -244,6 +279,7 @@ function Play({
   onMonitor,
   onMemo,
   onSeek,
+  onTurn,
   onDoor,
   onDoorPeek,
   doorShown,
@@ -259,6 +295,8 @@ function Play({
   onMemo: (fn: (() => void) | null) => void;
   /** seek 큐: 플레이어가 직접 찾아 눌러야 하는 물건. null이면 없음 */
   onSeek: (spot: SpotKey | null) => void;
+  /** turn 큐: 플레이어가 직접 돌아봐야 하는 방향. null이면 없음 */
+  onTurn: (req: TurnRequest | null) => void;
   /** door 큐로 자동문이 열리고(true) 닫힐 때(false). 매장 화면의 문 그림을 바꾼다 */
   /** 자동문 그림을 연다/닫는다. until이 있으면 그것이 풀릴 때(문 소리 끝) 닫는다 */
   onDoor: (open: boolean, until?: Promise<unknown>) => void;
@@ -506,12 +544,25 @@ function Play({
   // seek 큐: 플레이어가 직접 시선을 돌려 그 물건(수칙 용지·CCTV 모니터)을 눌러 열 때까지 이 줄에서 멈춘다. 열면 다음 줄로
   let seekCue: "memo" | "cctv" | null = null;
   if (!waiting) for (const c of beats[lineIdx]?.cues ?? []) if ("seek" in c) seekCue = c.seek;
-  const seeking = !!seekCue;
+  // turn 큐: 플레이어가 직접 그 방향으로 돌아볼 때까지 이 줄에서 멈춘다. 다 돌아보면 다음 줄로
+  let turnCue: Spot | null = null;
+  if (!waiting) for (const c of beats[lineIdx]?.cues ?? []) if ("turn" in c) turnCue = c.turn;
+  const [turned, setTurned] = useState<string | null>(null);
+  const seeking = !!seekCue || !!turnCue;
   const found = seekCue === "memo" ? memoOpen : seekCue === "cctv" ? cctvOpen : false;
   useEffect(() => {
     onSeek(seekCue && !found ? (seekCue === "cctv" ? "monitor" : "memo") : null);
     if (seekCue && found) next();
   }, [seekCue, found]);
+  useEffect(() => {
+    if (!turnCue) return onTurn(null);
+    const key = beatKey;
+    onTurn({ deg: SPOTS[turnCue], done: () => setTurned(key) });
+  }, [turnCue, beatKey]);
+  useEffect(() => {
+    if (turnCue && turned === beatKey) next();
+  }, [turned]);
+  useEffect(() => () => onTurn(null), []);
   useEffect(() => () => onSeek(null), []);
   // 매장 화면 위 연출: 앞 장면들에서 이어진 것(fxBase)에 이 장면의 지금 줄까지 fx 큐를 더한다.
   // 새 장(chapter)이 시작되면 비우고 시작한다. 줄이 아직 숨어 있는 동안(intro·wait 소리)은 그 줄의 큐를 미룬다
@@ -633,13 +684,25 @@ function Play({
         </div>
       )}
 
+      {/* 상단: CCTV 녹화 표시처럼 REC + 시각 / 지금 있는 곳. 장은 오른쪽에 작게, 바뀔 때는 가운데 타이틀 카드로 */}
       <header className="hud">
-        <span className="clock">{clock}</span>
-        <span className="where">
-          {chapter && <span className="chapter">{chapter}</span>}
+        <span className="rec" aria-hidden="true">
+          REC
+        </span>
+        <span className="clock" aria-label={`시각 ${clock}`}>
+          {clock.split(":").map((part, i) => (
+            <span key={i}>
+              {i > 0 && <span className="colon">:</span>}
+              {part}
+            </span>
+          ))}
+        </span>
+        <span className="where" key={node.title}>
           {node.title}
         </span>
+        {chapterParts(chapter) && <span className="hud-chapter">CH.{chapterParts(chapter)!.no}</span>}
       </header>
+      {chapterParts(chapter) && <ChapterCard key={chapter} {...chapterParts(chapter)!} />}
 
       {import.meta.env.DEV && (
         <CueDebug

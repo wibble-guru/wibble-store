@@ -43,6 +43,8 @@ export const NODES: Record<string, SceneNode> = Object.fromEntries(
         { ink: "red" }, "\"자동문이 열렸다고 해서 손님이 나간 것은 아닙니다.\"",
         "기계 문제라도 있는 모양이다.",
         { sfx: "paper" }, { memo: false }, "당신은 용지를 근무 일지 사이에 끼워 둔다.",
+        // 튜토리얼 끝: 오른쪽 계산대 끝에서 매장 안쪽으로 직접 돌아보게 한다 (turn 큐, 왼쪽 가장자리 힌트)
+        { turn: "aisle" }, "이제 매장 안쪽 진열대를 둘러볼 차례다.",
       ],
       next: "Q1",
     }),
