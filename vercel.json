@@ -1,0 +1,61 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "pnpm run build && node scripts/lock-game.mjs && node --test scripts/launch.test.mjs",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/launch.mjs": {
+      "includeFiles": "private/game-entry.txt"
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors https://www.wibble.guru"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/",
+      "missing": [
+        {
+          "type": "header",
+          "key": "sec-fetch-dest",
+          "value": "iframe"
+        }
+      ],
+      "destination": "https://www.wibble.guru/t/midnight-store",
+      "permanent": false
+    },
+    {
+      "source": "/index.html",
+      "missing": [
+        {
+          "type": "header",
+          "key": "sec-fetch-dest",
+          "value": "iframe"
+        }
+      ],
+      "destination": "https://www.wibble.guru/t/midnight-store",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/assets/wibble-entry.js",
+      "destination": "/api/launch"
+    }
+  ]
+}
