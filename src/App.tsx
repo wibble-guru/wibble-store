@@ -127,7 +127,7 @@ export function App() {
     stopAmbience();
     stopAllAudio();
     setPhase({ kind: "result", type, state, sent: false });
-    window.dispatchEvent(new Event("game:complete"));
+    window.dispatchEvent(new CustomEvent("game:complete", { detail: { resultCode: type.name } }));
   }
 
   function restart() {
@@ -642,6 +642,10 @@ function Play({
 
   // 선택 진행: 점수가 붙은 선택(진실 공개 선택은 빼고)을 몇 번 했는지
   const answered = game.picks.filter((p) => p.main).length;
+  const questionStep = asking && node.question?.choices.some((c) => c.score) ? answered + 1 : null;
+  useLayoutEffect(() => {
+    if (questionStep) window.dispatchEvent(new CustomEvent("game:step", { detail: { step: questionStep } }));
+  }, [questionStep]);
   // 자동 넘기기: 켜 두면 줄을 읽을 만큼 기다렸다가 저절로 넘긴다. 선택지·찾기(seek·turn)·소리 대기에서는 멈춘다
   const [auto, setAutoState] = useState(() => readAuto());
   const setAuto = (on: boolean) => {
@@ -685,6 +689,10 @@ function Play({
   useEffect(() => () => window.clearTimeout(pickTimer.current), []);
   function pick(choice: Choice) {
     if (picked) return;
+    if (questionStep && node.question) {
+      const option = node.question.choices.indexOf(choice) + 1;
+      window.dispatchEvent(new CustomEvent("game:answer", { detail: { step: questionStep, option } }));
+    }
     setPicked(choice.key);
     buzz(12);
     const ms = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 120 : PICK_MS;
