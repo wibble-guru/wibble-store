@@ -32,15 +32,17 @@
     window.removeEventListener('message', receive);
   }
 
-  // 판별 식별자는 위블에서 만든다. 답변과 결과 본문은 보내지 않는다.
-  function report(kind) {
-    window.parent.postMessage({ type: 'wibble:metric', kind }, site);
+  // 판 ID는 위블에서 만든다. 입력 원문과 결과 본문은 보내지 않는다.
+  function report(kind, detail) {
+    const { step, option, correct, resultCode, refCode } = detail ?? {};
+    window.parent.postMessage({ type: 'wibble:metric', kind, step, option, correct, resultCode, refCode }, site);
   }
 
   function connected() {
     window.addEventListener('game:start', () => report('START'));
-    window.addEventListener('game:complete', () => report('COMPLETE'));
-    window.addEventListener('game:share', () => report('SHARE'));
+    for (const kind of ['step', 'answer', 'complete', 'share', 'copy']) {
+      window.addEventListener('game:' + kind, (event) => report(kind.toUpperCase(), event.detail));
+    }
     report('READY');
   }
 
