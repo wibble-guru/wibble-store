@@ -115,6 +115,11 @@ export function App() {
   const over = phase.kind === "result";
   useEffect(() => (over ? undefined : startBgm()), [over]);
 
+  function begin() {
+    window.dispatchEvent(new Event("game:start"));
+    setPhase({ kind: "play" });
+  }
+
   function finish(state: GameState) {
     const type = decideType(state.scores, state.picks, TYPES);
     // 상세 결과 화면을 열 때 배경음·환경음·효과음·출입문 빗소리를 모두 정리한다
@@ -122,6 +127,7 @@ export function App() {
     stopAmbience();
     stopAllAudio();
     setPhase({ kind: "result", type, state, sent: false });
+    window.dispatchEvent(new Event("game:complete"));
   }
 
   function restart() {
@@ -155,7 +161,7 @@ export function App() {
   // 타이틀의 「근무 시작」도 스페이스·엔터로 누른다
   useGameKeys((e) => {
     if (!isConfirm(e)) return false;
-    if (status === "ready" && phase.kind === "title") setPhase({ kind: "play" });
+    if (status === "ready" && phase.kind === "title") begin();
     else return false;
     return true;
   });
@@ -187,7 +193,7 @@ export function App() {
       )}
 
       {status === "ready" && phase.kind === "title" && (
-        <TitleScreen onStart={() => setPhase({ kind: "play" })} />
+        <TitleScreen onStart={begin} />
       )}
 
       {phase.kind === "play" && (

@@ -1,4 +1,4 @@
-// 위블 페이지와 게임 서버 사이에서 일회용 실행권만 주고받는다.
+// 위블 페이지와 게임 서버 사이에서 실행권과 게임 동작을 전달한다.
 (() => {
   const site = 'https://www.wibble.guru';
   const home = site + '/t/midnight-store';
@@ -32,6 +32,18 @@
     window.removeEventListener('message', receive);
   }
 
+  // 판별 식별자는 위블에서 만든다. 답변과 결과 본문은 보내지 않는다.
+  function report(kind) {
+    window.parent.postMessage({ type: 'wibble:metric', kind }, site);
+  }
+
+  function connected() {
+    window.addEventListener('game:start', () => report('START'));
+    window.addEventListener('game:complete', () => report('COMPLETE'));
+    window.addEventListener('game:share', () => report('SHARE'));
+    report('READY');
+  }
+
   function receive(event) {
     if (event.source !== parent || event.origin !== site) return;
     const { type, ticket } = event.data || {};
@@ -48,7 +60,7 @@
     map.type = 'importmap';
     map.textContent = JSON.stringify({ imports: { [entry]: source } });
     document.head.append(map);
-    import(source).catch(fail);
+    import(source).then(connected).catch(fail);
   }
 
   const repeat = setInterval(requestLaunch, 1000);
