@@ -10,7 +10,6 @@ import "./result-report.css";
 type Props = {
   type: PersonalityType;
   picks: GameState["picks"];
-  onRestart: () => void;
 };
 
 /** 네 성향 축의 이름 (기획서 7절: 원칙 P · 탐색 T · 행동 A · 소통 S) */
@@ -52,7 +51,7 @@ function Barcode({ code, className }: { code: string; className?: string }) {
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-export function ResultReport({ type, picks, onRestart }: Props) {
+export function ResultReport({ type, picks }: Props) {
   const title = useRef<HTMLHeadingElement>(null);
 
   const share = SHARE[type.id];
@@ -350,7 +349,7 @@ export function ResultReport({ type, picks, onRestart }: Props) {
               </button>
             ) : (
               <button type="button" onClick={() => pickTab(0)}>
-                ◀ 처음으로
+                ◀ 요약 보기
               </button>
             )}
           </div>
@@ -363,7 +362,6 @@ export function ResultReport({ type, picks, onRestart }: Props) {
           text={`심야 편의점에서 나는 ‘${type.name}’ · ${type.desc}`}
           draw={() => shiftCard(type, scores, TRAIT_LABEL, nameOf(share.good), nameOf(share.bad))}
         />
-        <button className="store-report-next" type="button" onClick={onRestart}>다시 근무하기</button>
       </div>
     </section>
   );

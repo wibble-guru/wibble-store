@@ -110,7 +110,7 @@ export function App() {
     setDoorPeek((n) => n + 1);
     void until.then(() => gen === peekGen.current && setDoorPeek((n) => Math.max(0, n - 1)));
   };
-  // 배경음은 결과 전까지만. 다시 하기로 타이틀에 돌아오면 다시 켠다
+  // 근무가 끝나면 배경음도 멈춘다.
   const over = phase.kind === "result";
   useEffect(() => (over ? undefined : startBgm()), [over]);
 
@@ -127,16 +127,6 @@ export function App() {
     stopAllAudio();
     setPhase({ kind: "result", type, state });
     window.dispatchEvent(new CustomEvent("game:complete", { detail: { resultCode: type.name } }));
-  }
-
-  function restart() {
-    setLook(SPOTS.counter);
-    setBackdrop(null);
-    setFx([]);
-    setPanoramaReady(false);
-    setDoor(false);
-    peekDoor(null);
-    setPhase({ kind: "title" });
   }
 
   // 타이틀의 「근무 시작」도 스페이스·엔터로 누른다
@@ -195,11 +185,7 @@ export function App() {
       )}
 
       {phase.kind === "result" && (
-        <ResultReport
-          type={phase.type}
-          picks={phase.state.picks}
-          onRestart={restart}
-        />
+        <ResultReport type={phase.type} picks={phase.state.picks} />
       )}
 
       {host && !host.embedded && <WibbleDevBadge host={host} />}
@@ -456,7 +442,7 @@ function Play({
     const timer = window.setTimeout(start, PRELOAD_WAIT_MS);
     return () => window.clearTimeout(timer);
   }, [panoramaReady]);
-  // 출입문 소리를 미리 받고, 진행이 끝나면(결과·다시 하기) 남은 바깥 빗소리를 끈다
+  // 출입문 소리를 미리 받고, 진행이 끝나면 남은 바깥 빗소리를 끈다
   useEffect(() => {
     preloadDoor();
     return () => {

@@ -33,7 +33,7 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
 2. 근무가 끝나면 게임 안에서 근무자 판정서를 읽고 PNG로 저장하거나 [게임 링크](https://www.wibble.guru/t/midnight-store)를 공유·복사할 수 있다.
 
 - 운영 빌드는 사이트 안에서만 실행된다. 8초 안에 `init`이 오지 않으면 "위블에서 플레이하기" 안내(boilerplate의 `WibbleGate`). 연결 중에도 매장 배경을 보여 주려고 `WibbleFrame` 대신 `useWibbleHost`를 쓴다.
-- 판정서 저장과 공유는 진행 기록을 유지한다. 다시 근무하기를 누르면 타이틀로 돌아간다.
+- 판정서를 저장하거나 공유해도 진행 기록은 유지된다. 마지막 분석 탭에서 요약 보기로 돌아갈 수 있다.
 - 운영 빌드에는 `VITE_ALLOWED_HOST_ORIGINS=https://<사이트 도메인>`, 배포 서버에는 `Content-Security-Policy: frame-ancestors https://<사이트 도메인>`.
 
 ## 매장 화면 (원근 보정)
