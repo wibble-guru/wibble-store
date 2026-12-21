@@ -1,3 +1,5 @@
+import { ResultTools } from "../ResultTools";
+import { shiftCard } from "./shiftCard";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { TRAITS, rankTraits, type GameState, type PersonalityType, type Trait } from "../game/engine";
 import { resultReports } from "../game/result-reports";
@@ -8,9 +10,7 @@ import "./result-report.css";
 type Props = {
   type: PersonalityType;
   picks: GameState["picks"];
-  embedded: boolean;
-  sent: boolean;
-  onContinue: () => void;
+  onRestart: () => void;
 };
 
 /** 네 성향 축의 이름 (기획서 7절: 원칙 P · 탐색 T · 행동 A · 소통 S) */
@@ -52,7 +52,7 @@ function Barcode({ code, className }: { code: string; className?: string }) {
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-export function ResultReport({ type, picks, embedded, sent, onContinue }: Props) {
+export function ResultReport({ type, picks, onRestart }: Props) {
   const title = useRef<HTMLHeadingElement>(null);
 
   const share = SHARE[type.id];
@@ -358,15 +358,12 @@ export function ResultReport({ type, picks, embedded, sent, onContinue }: Props)
         <p className="store-report-note">이번 결과는 게임 속 선택을 바탕으로 한 재미용 해석이에요.</p>
       </section>
 
-      {/* 아래에 붙어 있는 다음 행동: 사이트 안이면 결과 카드(공유)로, 단독 실행이면 다시 하기 */}
       <div className="store-report-cta">
-        {sent ? (
-          <p className="store-report-note" role="status">결과 카드로 이동하는 중…</p>
-        ) : (
-          <button className="store-report-next" type="button" onClick={onContinue}>
-            {embedded ? "결과 카드 받고 친구에게 공유하기" : "다시 근무하기"}
-          </button>
-        )}
+        <ResultTools
+          text={`심야 편의점에서 나는 ‘${type.name}’ · ${type.desc}`}
+          draw={() => shiftCard(type, scores, TRAIT_LABEL, nameOf(share.good), nameOf(share.bad))}
+        />
+        <button className="store-report-next" type="button" onClick={onRestart}>다시 근무하기</button>
       </div>
     </section>
   );

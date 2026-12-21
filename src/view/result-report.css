@@ -787,17 +787,19 @@
   display: grid;
   justify-items: center;
   margin-inline: calc(-1 * var(--gutter));
-  padding: 22px 20px max(18px, env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, var(--st-floor) 45%);
+  padding: 22px 12px max(8px, env(safe-area-inset-bottom));
+  row-gap: 6px;
+  background: linear-gradient(transparent, var(--st-floor) 22px);
 }
 
+.store-report-cta .result-tools {max-width: 420px;}
 .store-report-next {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   width: min(100%, 420px);
-  min-height: 54px;
+  min-height: 42px;
   padding: 0 22px;
   border: 0;
   border-radius: 4px;

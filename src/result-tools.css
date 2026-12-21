@@ -1,0 +1,103 @@
+.result-tools {
+  --tools-ink: #fff5d9;
+  --tools-bg: #152522;
+  --tools-accent: var(--st-tag);
+  --tools-on: #152522;
+  --tools-line: 1px solid #83948c;
+  --tools-radius: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  gap: 8px;
+  color: var(--tools-ink);
+}
+.result-tools > button,
+.png-preview footer :is(a, button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font: inherit;
+  font-size: clamp(13px, 3.7vw, 16px);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--tools-ink);
+  background: var(--tools-bg);
+  border: var(--tools-line);
+  border-radius: var(--tools-radius);
+  text-decoration: none;
+  min-height: 44px;
+  padding: 7px 3px;
+  word-break: keep-all;
+}
+.result-tools > .share-card,
+.png-preview footer a {
+  background: var(--tools-accent);
+  color: var(--tools-on);
+}
+.result-tools :is(button, a):focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+.result-tools :is(button, a):active {
+  transform: translateY(1px);
+}
+.result-tools button:disabled {
+  opacity: 0.75;
+}
+.result-tools .share-note:not(:empty) {
+  text-align: center;
+  grid-column: 1/-1;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  user-select: text;
+  -webkit-user-select: text;
+  padding: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  background: var(--tools-bg);
+}
+.result-tools .share-note:empty {
+  display: none;
+}
+.result-tools .png-preview {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  width: min(94vw, 420px);
+  max-width: 94vw;
+  height: auto;
+  max-height: 96dvh;
+  overflow: auto;
+  border: var(--tools-line);
+  border-radius: var(--tools-radius);
+  padding: 12px;
+  background: var(--tools-bg);
+  color: var(--tools-ink);
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.png-preview::backdrop {
+  background: #080b14cc;
+}
+.result-tools .png-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(92dvh - 116px);
+  object-fit: contain;
+  margin: 0 auto 8px;
+  user-select: auto;
+  -webkit-touch-callout: default;
+  pointer-events: auto;
+  animation: none;
+}
+.png-preview footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}

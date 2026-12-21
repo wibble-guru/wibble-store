@@ -37,7 +37,6 @@ import {
   type Speaker,
 } from "./game/media";
 import { NODES, START, TYPES } from "./game/script";
-import { SHARE, SHARE_INTRO } from "./game/share";
 import { CctvMonitor, preloadIdleCctv, preloadShots } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
 import { PhoneScreen, preloadPhotos } from "./view/PhoneScreen";
@@ -60,7 +59,7 @@ import { game } from "./wibble";
 type Phase =
   | { kind: "title" }
   | { kind: "play" }
-  | { kind: "result"; type: PersonalityType; state: GameState; sent: boolean };
+  | { kind: "result"; type: PersonalityType; state: GameState };
 
 /**
  * 화면 흐름: 연결 → 타이틀 → 장면 → 결과.
@@ -126,7 +125,7 @@ export function App() {
     resetDoor();
     stopAmbience();
     stopAllAudio();
-    setPhase({ kind: "result", type, state, sent: false });
+    setPhase({ kind: "result", type, state });
     window.dispatchEvent(new CustomEvent("game:complete", { detail: { resultCode: type.name } }));
   }
 
@@ -138,24 +137,6 @@ export function App() {
     setDoor(false);
     peekDoor(null);
     setPhase({ kind: "title" });
-  }
-
-  function continueFromResult() {
-    if (phase.kind !== "result" || phase.sent) return;
-    const { type } = phase;
-    const share = SHARE[type.id];
-    const match = (id: PersonalityType["id"]) => ({ label: Object.values(TYPES).find((t) => t.id === id)?.name ?? "", emoji: SHARE[id].emoji });
-    const sent = game.sendResult(type.id, {
-      title: type.name,
-      summary: type.summary,
-      intro: SHARE_INTRO,
-      emoji: share.emoji,
-      hashtags: share.hashtags,
-      goodMatch: match(share.good),
-      badMatch: match(share.bad),
-    });
-    if (sent) setPhase({ ...phase, sent });
-    else restart();
   }
 
   // 타이틀의 「근무 시작」도 스페이스·엔터로 누른다
@@ -217,9 +198,7 @@ export function App() {
         <ResultReport
           type={phase.type}
           picks={phase.state.picks}
-          embedded={host?.embedded ?? false}
-          sent={phase.sent}
-          onContinue={continueFromResult}
+          onRestart={restart}
         />
       )}
 
@@ -238,7 +217,7 @@ function debugResultPhase(): Phase {
     const choice = NODES[q]?.question?.choices[(q.length + state.picks.length) % 4];
     if (choice) state = applyChoice(state, NODES[q], choice);
   }
-  return { kind: "result", type, state, sent: false };
+  return { kind: "result", type, state };
 }
 
 /** 개발용: ?debugNode=Q5 이면 근무를 시작할 때 그 장면부터 연다 (앞 선택의 조건 변수는 비어 있다) */
