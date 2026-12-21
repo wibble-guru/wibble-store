@@ -68,7 +68,7 @@
   box-sizing: border-box;
   width: min(94vw, 420px);
   max-width: 94vw;
-  height: auto;
+  height: fit-content;
   max-height: 96dvh;
   overflow: auto;
   border: var(--tools-line);
