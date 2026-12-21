@@ -30,10 +30,10 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
 `@wibble-guru/boilerplate`가 위블 사이트와의 규약을 구현한다. 이 게임의 설정은 `src/wibble.ts`(`defineWibbleGame`, slug `store`, 단독 실행 기본 테마 `horror`)와 `vite.config.ts`(`wibble({ slug, port, theme })`)에 있다.
 
 1. 게임이 `ready`를 300ms마다 보냄 → 사이트가 `init { slug, theme }` 응답
-2. 게임이 끝나면 `game.sendResult(resultId)` → 사이트가 `/t/{slug}/result/{resultId}`로 이동
+2. 근무가 끝나면 게임 안에서 근무자 판정서를 읽고 PNG로 저장하거나 [게임 링크](https://www.wibble.guru/t/midnight-store)를 공유·복사할 수 있다.
 
 - 운영 빌드는 사이트 안에서만 실행된다. 8초 안에 `init`이 오지 않으면 "위블에서 플레이하기" 안내(boilerplate의 `WibbleGate`). 연결 중에도 매장 배경을 보여 주려고 `WibbleFrame` 대신 `useWibbleHost`를 쓴다.
-- **결과 id(`src/game/script.ts`의 `TYPES[].id`)는 지금 임시값 `store-01`~`store-16`이다.** 콘텐츠 서버에 등록된 id로 바꿔야 한다.
+- 판정서를 저장하거나 공유해도 진행 기록은 유지된다. 마지막 분석 탭에서 요약 보기로 돌아갈 수 있다.
 - 운영 빌드에는 `VITE_ALLOWED_HOST_ORIGINS=https://<사이트 도메인>`, 배포 서버에는 `Content-Security-Policy: frame-ancestors https://<사이트 도메인>`.
 
 ## 매장 화면 (원근 보정)
@@ -146,7 +146,7 @@ pnpm cues         # 연출 큐 시트 docs/CUES.md 생성 (컷씬·CCTV·휴대�
 
 유형 판정(`src/game/engine.ts`의 `decideType`): 1위 성향이 2위보다 4점 이상 높으면 단독형, 아니면 1위→2위 조합형. 동점이면 주요 성향으로 고른 횟수, 그래도 같으면 최근 선택 순.
 
-> 진실 공개(TRUTH-GATE~03)는 결과를 사이트로 보내기 **전에** 보여 준다. 사이트로 결과를 보내면 결과 페이지로 이동해 버리기 때문이다. 기획서는 "결과 공개 후"라서, 결과 페이지 쪽에서 보여 줄지 정해야 한다.
+> 진실 공개(TRUTH-GATE~03) 이후 근무자 판정서와 그날 밤의 기록을 같은 게임 안에서 보여 준다.
 
 ## 구조
 

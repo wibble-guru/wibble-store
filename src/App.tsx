@@ -37,7 +37,6 @@ import {
   type Speaker,
 } from "./game/media";
 import { NODES, START, TYPES } from "./game/script";
-import { SHARE, SHARE_INTRO } from "./game/share";
 import { CctvMonitor, preloadIdleCctv, preloadShots } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
 import { PhoneScreen, preloadPhotos } from "./view/PhoneScreen";
@@ -60,7 +59,7 @@ import { game } from "./wibble";
 type Phase =
   | { kind: "title" }
   | { kind: "play" }
-  | { kind: "result"; type: PersonalityType; state: GameState; sent: boolean };
+  | { kind: "result"; type: PersonalityType; state: GameState };
 
 /**
  * 화면 흐름: 연결 → 타이틀 → 장면 → 결과.
@@ -111,7 +110,7 @@ export function App() {
     setDoorPeek((n) => n + 1);
     void until.then(() => gen === peekGen.current && setDoorPeek((n) => Math.max(0, n - 1)));
   };
-  // 배경음은 결과 전까지만. 다시 하기로 타이틀에 돌아오면 다시 켠다
+  // 근무가 끝나면 배경음도 멈춘다.
   const over = phase.kind === "result";
   useEffect(() => (over ? undefined : startBgm()), [over]);
 
@@ -126,36 +125,8 @@ export function App() {
     resetDoor();
     stopAmbience();
     stopAllAudio();
-    setPhase({ kind: "result", type, state, sent: false });
+    setPhase({ kind: "result", type, state });
     window.dispatchEvent(new CustomEvent("game:complete", { detail: { resultCode: type.name } }));
-  }
-
-  function restart() {
-    setLook(SPOTS.counter);
-    setBackdrop(null);
-    setFx([]);
-    setPanoramaReady(false);
-    setDoor(false);
-    peekDoor(null);
-    setPhase({ kind: "title" });
-  }
-
-  function continueFromResult() {
-    if (phase.kind !== "result" || phase.sent) return;
-    const { type } = phase;
-    const share = SHARE[type.id];
-    const match = (id: PersonalityType["id"]) => ({ label: Object.values(TYPES).find((t) => t.id === id)?.name ?? "", emoji: SHARE[id].emoji });
-    const sent = game.sendResult(type.id, {
-      title: type.name,
-      summary: type.summary,
-      intro: SHARE_INTRO,
-      emoji: share.emoji,
-      hashtags: share.hashtags,
-      goodMatch: match(share.good),
-      badMatch: match(share.bad),
-    });
-    if (sent) setPhase({ ...phase, sent });
-    else restart();
   }
 
   // 타이틀의 「근무 시작」도 스페이스·엔터로 누른다
@@ -214,13 +185,7 @@ export function App() {
       )}
 
       {phase.kind === "result" && (
-        <ResultReport
-          type={phase.type}
-          picks={phase.state.picks}
-          embedded={host?.embedded ?? false}
-          sent={phase.sent}
-          onContinue={continueFromResult}
-        />
+        <ResultReport type={phase.type} picks={phase.state.picks} />
       )}
 
       {host && !host.embedded && <WibbleDevBadge host={host} />}
@@ -238,7 +203,7 @@ function debugResultPhase(): Phase {
     const choice = NODES[q]?.question?.choices[(q.length + state.picks.length) % 4];
     if (choice) state = applyChoice(state, NODES[q], choice);
   }
-  return { kind: "result", type, state, sent: false };
+  return { kind: "result", type, state };
 }
 
 /** 개발용: ?debugNode=Q5 이면 근무를 시작할 때 그 장면부터 연다 (앞 선택의 조건 변수는 비어 있다) */
@@ -477,7 +442,7 @@ function Play({
     const timer = window.setTimeout(start, PRELOAD_WAIT_MS);
     return () => window.clearTimeout(timer);
   }, [panoramaReady]);
-  // 출입문 소리를 미리 받고, 진행이 끝나면(결과·다시 하기) 남은 바깥 빗소리를 끈다
+  // 출입문 소리를 미리 받고, 진행이 끝나면 남은 바깥 빗소리를 끈다
   useEffect(() => {
     preloadDoor();
     return () => {

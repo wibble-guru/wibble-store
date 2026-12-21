@@ -779,7 +779,7 @@
   text-align: center;
 }
 
-/* ---------------------------------------------------------------- 아래에 붙은 다음 행동 (공유·다시 하기): 스크롤해도 늘 보인다 */
+/* ---------------------------------------------------------------- 판정서 저장과 공유: 스크롤해도 늘 보인다 */
 .store-report .store-report-cta {
   grid-column: 1 / -1;
   position: sticky;
@@ -787,48 +787,11 @@
   display: grid;
   justify-items: center;
   margin-inline: calc(-1 * var(--gutter));
-  padding: 22px 20px max(18px, env(safe-area-inset-bottom));
-  background: linear-gradient(transparent, var(--st-floor) 45%);
+  padding: 22px 12px max(8px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--st-floor) 22px);
 }
 
-.store-report-next {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: min(100%, 420px);
-  min-height: 54px;
-  padding: 0 22px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--st-brand);
-  box-shadow: 0 3px 0 var(--st-brand-deep), 0 10px 24px rgb(0 0 0 / 0.45);
-  color: #fff;
-  font: 700 16px / 1 var(--st-body);
-  letter-spacing: 0.01em;
-  cursor: pointer;
-}
-
-.store-report-next::after {
-  content: "→";
-  font-family: var(--st-mono);
-  color: var(--st-tag);
-}
-
-.store-report-next:hover {
-  background: #4a7469;
-}
-
-.store-report-next:active {
-  translate: 0 2px;
-  box-shadow: 0 1px 0 var(--st-brand-deep), 0 6px 16px rgb(0 0 0 / 0.45);
-}
-
-.store-report-next:focus-visible {
-  outline: 2px solid var(--st-tag);
-  outline-offset: 3px;
-}
-
+.store-report-cta .result-tools { max-width: 420px; }
 /* ---------------------------------------------------------------- 넓은 화면: 왼쪽 가격표 + 영수증, 오른쪽 분석 */
 @media (min-width: 900px) {
   .store-report {
@@ -859,9 +822,5 @@
   .store-receipt-row,
   .store-receipt-total {
     animation: none;
-  }
-
-  .store-report-next:active {
-    translate: none;
   }
 }
