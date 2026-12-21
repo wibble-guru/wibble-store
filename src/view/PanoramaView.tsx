@@ -443,6 +443,8 @@ export function PanoramaView({ onFirstFrame, backdrop, fx, lookDeg, panini = 0, 
   useEffect(() => {
     const c = canvasRef.current!;
     const ro = new ResizeObserver(() => {
+      // 결과 화면으로 전환한 뒤 도착한 마지막 크기 알림은 건너뛴다.
+      if (canvasRef.current !== c) return;
       const r = c.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       c.width = Math.max(1, Math.round(r.width * dpr));
