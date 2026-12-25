@@ -1771,3 +1771,200 @@
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------- 걸려 온 전화 (IncomingCall.tsx, ring 큐)
+ * 주인공 휴대폰(아이폰 6) 잠금 화면 수신: 위에 이름, 아래 밀어서 응답하기 */
+.call-layer {
+  z-index: 2;
+  pointer-events: none;
+}
+
+.phone.call {
+  pointer-events: auto;
+  animation: phone-raise 0.4s cubic-bezier(0.2, 0.8, 0.25, 1) both, call-shake 2.2s ease-in-out 0.4s infinite;
+}
+
+@keyframes call-shake {
+  0%, 30%, 100% { translate: 0 0; }
+  4%, 12%, 20% { translate: -1.5px 0; }
+  8%, 16%, 24% { translate: 1.5px 0; }
+}
+
+.call-screen {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16% 8% 9%;
+  color: #fff;
+  font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  text-shadow: none;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgb(70 92 110 / 0.9), transparent 70%),
+    linear-gradient(#1c2a33, #0b1115);
+}
+
+.call-top {
+  text-align: center;
+}
+
+.call-name {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 300;
+}
+
+.call-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: rgb(255 255 255 / 0.7);
+}
+
+.call-actions {
+  display: flex;
+  justify-content: space-around;
+  margin-top: auto;
+  margin-bottom: 10%;
+  font-size: 10px;
+  color: rgb(255 255 255 / 0.75);
+}
+
+.call-actions span {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+.call-ic {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgb(255 255 255 / 0.75);
+}
+
+.call-track {
+  position: relative;
+  --h: 44px;
+  height: var(--h);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18);
+  display: flex;
+  align-items: center;
+}
+
+.call-knob {
+  --pos: 0;
+  position: absolute;
+  z-index: 1;
+  left: calc(4px + var(--pos) * (100% - var(--h)));
+  top: 4px;
+  width: calc(var(--h) - 8px);
+  height: calc(var(--h) - 8px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #4cd964;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+  transition: left 0.25s ease-out;
+}
+
+.call-knob:active {
+  cursor: grabbing;
+}
+
+.call-knob:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.call-knob svg {
+  width: 55%;
+  height: 55%;
+  fill: #fff;
+}
+
+.call-hint {
+  flex: 1;
+  padding-left: 22%;
+  text-align: center;
+  font-size: 14px;
+  color: rgb(255 255 255 / 0.85);
+  pointer-events: none;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.45), #fff, rgb(255 255 255 / 0.45));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: call-shine 2s linear infinite;
+}
+
+@keyframes call-shine {
+  from { background-position: 200% 0; }
+  to { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone.call,
+  .call-hint {
+    animation: none;
+  }
+}
+
+/* 상단 버튼(수칙·기록·자동)이 지금 못 누를 때 */
+.auto-toggle:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- 대화 기록 (App.tsx Backlog) */
+.backlog {
+  z-index: 3;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end center;
+  padding: max(60px, calc(env(safe-area-inset-top) + 48px)) 12px max(16px, env(safe-area-inset-bottom));
+  background: rgb(0 0 0 / 0.6);
+  animation: fade-in 0.2s ease-out;
+}
+
+.backlog-sheet {
+  width: min(100%, 720px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--btn-rim);
+  border-radius: 4px;
+  background: rgb(8 14 16 / 0.94);
+  font-family: var(--retro-font);
+  color: var(--sub-ink);
+}
+
+.backlog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--btn-rim);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.backlog-close {
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.backlog-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  padding: 16px 18px 20px;
+}

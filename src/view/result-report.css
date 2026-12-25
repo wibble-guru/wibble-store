@@ -676,8 +676,17 @@
   outline-offset: 1px;
 }
 
-.store-report-card {
+/* 탭 패널을 한 칸에 겹친다: 높이는 가장 긴 탭 기준, 고른 탭(.on)만 보인다 */
+.store-report-stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.store-report-card {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
   min-height: 14em;
   padding: 24px 22px 16px;
@@ -686,6 +695,10 @@
   background: var(--st-paper);
   box-shadow: 0 14px 32px rgb(0 0 0 / 0.5);
   color: var(--st-ink-soft);
+}
+
+.store-report-card.on {
+  visibility: visible;
 }
 
 .store-report-card p {
@@ -750,6 +763,7 @@
 }
 
 .store-report-pager {
+  margin-top: auto;
   display: flex;
   justify-content: flex-end;
   padding-top: 10px;

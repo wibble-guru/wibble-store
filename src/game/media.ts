@@ -229,8 +229,9 @@ export const SFX = {
   "door-close-dry": { source: "record", side: "left", desc: "자동문 닫힘, 빗소리 없음. 바깥 빗소리가 따로 깔려 있을 때 (닫히려다 다시 열리는 대목)", file: "door-close(without-rain).wav" },
   "wet-step": { source: "record", desc: "매장 타일 위 젖은 신발 '철벅'" },
   "wet-step-out": { source: "record", desc: "젖은 바깥 길 위 '철벅'" },
-  "snack-drop": { source: "record", desc: "과자봉지가 바닥에 떨어지는 '툭'", file: "drop.wav", skip: 0.18 },
-  "snack-rustle": { source: "record", desc: "과자봉지 구겨지는 '바스락'", file: "crisp.wav" },
+  // drop.wav·crisp.wav는 다른 음원보다 작게 녹음돼 배경 빗소리에 묻힌다. 봉우리가 1을 넘지 않는 만큼 키운다 (drop 0.35 → 0.87, crisp 0.09 → 0.44)
+  "snack-drop": { source: "record", desc: "과자봉지가 바닥에 떨어지는 '툭'", file: "drop.wav", skip: 0.18, volume: 2.5 },
+  "snack-rustle": { source: "record", desc: "과자봉지 구겨지는 '바스락'", file: "crisp.wav", volume: 5 },
   // 라이브러리로 충분
   "counter-drop": { source: "library", desc: "계산대 쪽에서 물건이 떨어지는 소리", file: "drop2.wav", skip: 0.45 },
   "box-lid": { source: "library", desc: "보관함 뚜껑 여닫기" },
@@ -403,6 +404,8 @@ export type Speaker = keyof typeof SPEAKERS;
  *   매장 밖 장면에서는 outside.webp가 덮어서 보이지 않는다. CCTV 화면에는 넣지 않는다
  * - pano: 매장 배경을 BACKDROPS의 그림으로 바꿔 끼운다(짧은 디졸브). null 이면 기본 배경. 장면이 바뀌면 기본 배경으로 돌아온다.
  *   afterSfx: true 면 같은 줄의 효과음이 끝나고 0.1초 뒤에 바꾼다 (떨어지는 소리 → 바닥에 봉지)
+ * - ring: 그 사람에게서 전화가 걸려 온다. 주인공 휴대폰(아이폰 6)에 수신 화면을 띄우고 진동을 울린다.
+ *   플레이어가 직접 밀어서(또는 눌러서) 받을 때까지 이 줄에서 멈추고, 받으면 다음 줄로 (자동 넘기기도 멈춘다)
  */
 export type Cue =
   | { cut: CutId; hold?: number | "scene"; frame?: 1 | 2 }
@@ -413,6 +416,7 @@ export type Cue =
   | { photo: PhotoId | null; hold?: number | "scene" }
   | { memo: boolean }
   | { seek: "memo" | "cctv" }
+  | { ring: Speaker }
   | { turn: Spot }
   | { look: Spot }
   | { who: Speaker }
