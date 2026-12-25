@@ -41,6 +41,7 @@ import { CctvMonitor, preloadIdleCctv, preloadShots } from "./view/CctvMonitor";
 import { Cutscene, preloadCuts } from "./view/Cutscene";
 import { PhoneScreen, preloadPhotos } from "./view/PhoneScreen";
 import { MemoSheet } from "./view/MemoSheet";
+import { IncomingCall } from "./view/IncomingCall";
 import { ResultReport } from "./view/ResultReport";
 import { TitleScreen } from "./view/TitleScreen";
 import { preloadImage } from "./view/preloadImage";
@@ -536,7 +537,17 @@ function Play({
   let turnCue: Spot | null = null;
   if (!waiting) for (const c of beats[lineIdx]?.cues ?? []) if ("turn" in c) turnCue = c.turn;
   const [turned, setTurned] = useState<string | null>(null);
-  const seeking = !!seekCue || !!turnCue;
+  // ring 큐: 걸려 온 전화를 플레이어가 받을 때까지 이 줄에서 멈춘다. 받으면 다음 줄로
+  let ringCue: Speaker | null = null;
+  if (!waiting) for (const c of beats[lineIdx]?.cues ?? []) if ("ring" in c) ringCue = c.ring;
+  const [pickedUp, setPickedUp] = useState<string | null>(null);
+  const ringing = !!ringCue && pickedUp !== beatKey;
+  const answerCall = () => {
+    if (!ringing) return;
+    setPickedUp(beatKey);
+    next();
+  };
+  const seeking = !!seekCue || !!turnCue || ringing;
   const found = seekCue === "memo" ? memoOpen : seekCue === "cctv" ? cctvOpen : false;
   useEffect(() => {
     onSeek(seekCue && !found ? (seekCue === "cctv" ? "monitor" : "memo") : null);
@@ -555,6 +566,9 @@ function Play({
   // 매장 화면의 모니터·근무 일지를 누를 수 있게 한다. 튜토리얼 seek 줄에서는 찾아야 할 물건만 누를 수 있다
   // (CCTV를 찾는 동안 근무 일지는 못 누르고, 수칙을 찾는 동안 모니터는 못 누른다)
   const monitorOn = canTouch && seekCue !== "memo";
+  // 상단의 「수칙」 버튼: 컷씬·매장 밖·휴대폰 화면 위에서도 언제든 수칙을 펼쳐 본다 (CCTV를 찾는 튜토리얼 줄과 전화 수신 중은 빼고)
+  const memoHudOn = !entering && seekCue !== "cctv" && !ringing;
+  const toggleMemo = () => (memoOpen ? closeMemo() : setMemoManual(memoKey));
   const memoOn = canTouch && seekCue !== "cctv";
   useEffect(() => {
     onMonitor(monitorOn ? () => openCctvRef.current() : null);
@@ -605,6 +619,21 @@ function Play({
     setLineIdx(0);
   }
 
+  // 대화 기록: 이 판에서 지금까지 보여 준 줄들 (대사창을 위로 올리거나 「기록」을 눌러 다시 본다)
+  const [log, setLog] = useState<{ key: string; beat: Beat }[]>([]);
+  const [logOpen, setLogOpen] = useState(false);
+  useEffect(() => {
+    if (waiting) return;
+    const beat = beats[lineIdx];
+    if (!beat) return;
+    setLog((l) => (l.some((e) => e.key === beatKey) ? l : [...l, { key: beatKey, beat }]));
+  }, [beatKey, waiting]);
+  // 마우스 휠을 위로, 또는 대사창을 아래로 끌면(손가락으로 내용을 위로 올려 보듯) 기록을 연다
+  const touchY = useRef<number | null>(null);
+  const openLogByGesture = () => {
+    if (log.length > 1) setLogOpen(true);
+  };
+
   // 선택 진행: 점수가 붙은 선택(진실 공개 선택은 빼고)을 몇 번 했는지
   const answered = game.picks.filter((p) => p.main).length;
   const questionStep = asking && node.question?.choices.some((c) => c.score) ? answered + 1 : null;
@@ -624,11 +653,11 @@ function Play({
   const advanceRef = useRef(() => {});
   advanceRef.current = () => advance();
   useEffect(() => {
-    if (!auto || waiting || seeking || asking || opting) return;
+    if (!auto || waiting || seeking || asking || opting || logOpen || memoOpen) return;
     const text = beats[lineIdx]?.text ?? "";
     const t = window.setTimeout(() => advanceRef.current(), Math.min(AUTO_MAX_MS, AUTO_BASE_MS + text.length * AUTO_PER_CHAR_MS));
     return () => window.clearTimeout(t);
-  }, [auto, node.id, lineIdx, waiting, seeking, asking, opting]);
+  }, [auto, node.id, lineIdx, waiting, seeking, asking, opting, logOpen, memoOpen]);
 
   function advance() {
     if (waiting || seeking || opting) return;
@@ -671,6 +700,11 @@ function Play({
   // 선택지·opt에서는 스페이스·엔터를 가로채지 않는다 (탭으로 고른 버튼을 엔터로 누를 수 있게)
   // Esc로 수칙 용지·CCTV 모달을 닫는다 (위에 뜬 수칙부터)
   useGameKeys((e) => {
+    if (logOpen) {
+      if (e.key === "Escape" || isConfirm(e)) setLogOpen(false);
+      return true;
+    }
+    if (ringing) return false;
     if (e.key === "Escape" && memoOpen) {
       closeMemo();
       return true;
@@ -728,18 +762,29 @@ function Play({
           />
         </div>
       )}
-      {/* 수칙 용지: CCTV 모달과 같은 자리 (시각과 대사창 사이), 매장 화면을 어둡게 */}
+      {photo && (
+        <div className="phone-layer" style={{ bottom: `${panelH + 24}px` }}>
+          <PhoneScreen key={`${node.id}:${photo.at}`} id={photo.id} />
+        </div>
+      )}
+      {/* 수칙 용지: CCTV 모달과 같은 자리 (시각과 대사창 사이), 매장 화면을 어둡게. 컷씬·휴대폰 화면 위에도 펼친다 */}
       {memoShown.mounted && <div className={`cctv-dim${memoShown.closing ? " closing" : ""}`} />}
       {memoShown.mounted && (
         <div className="memo-layer" style={{ bottom: `${panelH + 24}px` }}>
           <MemoSheet closing={memoShown.closing} onClose={closeMemo} />
         </div>
       )}
-      {photo && (
-        <div className="phone-layer" style={{ bottom: `${panelH + 24}px` }}>
-          <PhoneScreen key={`${node.id}:${photo.at}`} id={photo.id} />
-        </div>
+      {/* 걸려 온 전화 (ring 큐): 받을 때까지 진행이 멈춘다 */}
+      {ringing && ringCue && (
+        <>
+          <div className="cctv-dim" />
+          <div className="phone-layer call-layer" style={{ bottom: `${panelH + 24}px` }}>
+            <IncomingCall key={beatKey} caller={CALLER_NAMES[ringCue]} sub="휴대전화" onAnswer={answerCall} />
+          </div>
+        </>
       )}
+      {/* 대화 기록: 지금까지 나온 대사·메시지를 위로 올려 다시 본다 */}
+      {logOpen && <Backlog log={log} onClose={() => setLogOpen(false)} />}
 
       {/* 상단: CCTV 녹화 표시처럼 REC + 시각 / 지금 있는 곳 */}
       <header className="hud">
@@ -763,6 +808,25 @@ function Play({
           </span>
           <button
             type="button"
+            className={`auto-toggle${memoOpen ? " on" : ""}`}
+            aria-pressed={memoOpen}
+            disabled={!memoHudOn}
+            data-native-keys
+            onClick={toggleMemo}
+          >
+            수칙
+          </button>
+          <button
+            type="button"
+            className="auto-toggle"
+            disabled={log.length < 2}
+            data-native-keys
+            onClick={() => setLogOpen(true)}
+          >
+            기록
+          </button>
+          <button
+            type="button"
             className={`auto-toggle${auto ? " on" : ""}`}
             aria-pressed={auto}
             data-native-keys
@@ -781,7 +845,24 @@ function Play({
           place={place} fx={fx} ambs={ambs} />
       )}
 
-      <section ref={panelRef} className={`panel${asking ? " asking" : ""}`}>
+      <section
+        ref={panelRef}
+        className={`panel${asking ? " asking" : ""}`}
+        onWheel={(e) => {
+          if (e.deltaY < -10) openLogByGesture();
+        }}
+        onTouchStart={(e) => {
+          touchY.current = e.touches[0]?.clientY ?? null;
+        }}
+        onTouchMove={(e) => {
+          const y0 = touchY.current;
+          const y = e.touches[0]?.clientY;
+          if (y0 !== null && y !== undefined && y - y0 > 40) {
+            touchY.current = null;
+            openLogByGesture();
+          }
+        }}
+      >
         {!asking ? (
           <button className="lines" onClick={advance} aria-label="다음">
             {shown.map((b, i) => {
@@ -848,6 +929,43 @@ function Play({
         )}
       </section>
     </>
+  );
+}
+
+/** 전화 수신 화면에 뜨는 이름 (휴대폰 연락처에 저장된 이름) */
+const CALLER_NAMES: Record<Speaker, string> = { manager: "점장님", player: "나", guest: "모르는 번호" };
+
+/**
+ * 대화 기록: 이 판에서 지금까지 나온 줄을 대사창과 같은 모양(지문·대화·메신저 말풍선·문서 카드)으로 쌓아 보여 준다.
+ * 맨 아래(가장 최근)에서 시작해 위로 올려 본다. 맨 아래에서 더 내리거나, 닫기·Esc·바깥을 누르면 닫힌다
+ */
+function Backlog({ log, onClose }: { log: { key: string; beat: Beat }[]; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, []);
+  return (
+    <div className="backlog" role="dialog" aria-modal="true" aria-label="대화 기록" onClick={onClose}>
+      <div className="backlog-sheet" onClick={(e) => e.stopPropagation()}>
+        <header className="backlog-head">
+          <span>대화 기록</span>
+          <button type="button" className="backlog-close" data-native-keys onClick={onClose} aria-label="기록 닫기">
+            ✕
+          </button>
+        </header>
+        <div ref={box} className="backlog-scroll lines static">
+          {log.map(({ key, beat }, i) => {
+            const prev = log[i - 1]?.beat;
+            const who = chatOf(beat)?.who;
+            const says = talkOf(beat);
+            const sameScene = i > 0 && log[i - 1].key.split(":")[0] === key.split(":")[0];
+            const cont = sameScene && ((!!who && chatOf(prev)?.who === who) || (!!says && talkOf(prev) === says));
+            return <Line key={key} beat={beat} cont={cont} current={false} />;
+          })}
+        </div>
+      </div>
+    </div>
   );
 }
 

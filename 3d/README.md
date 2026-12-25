@@ -133,6 +133,44 @@ python3 postprocess.py $(ls renders/cuts/*_color.png | sed 's|renders/||; s|_col
 - 카메라·소품 위치는 `cuts.py`의 컷 함수에서 고친다 (`aim(x, y, z, yaw, pitch, lens)`)
 - 컷별 생성 프롬프트: 노션 「컷신·효과음 프롬프트 모음」
 
+## CCTV 대기 화면 (`src/assets/cctv/idle/CAM*.jpg`)
+
+CCTV 4분할에서 장면이 없는 칸에 뜨는 빈 매장 화면. 천장 감시카메라 자리에 카메라를 두고 렌더한 `cuts.py`의 CCTV 기준 구도(`cctv-cam*`)를 가이드로 생성한다.
+이 가이드 없이 만든 그림은 진열대 배치·자동문 모양이 매장과 달라진다(손잡이 달린 여닫이문, 없는 통로 등).
+
+| 칸 | 가이드 | 보이는 것 |
+|---|---|---|
+| CAM1 | `renders/cuts/cctv-cam1_guide.png` | 계산대 위에서 손님 자리를 내려다봄. 아래에 연두색 계산대와 POS, 왼쪽에 유리벽·바 테이블·스툴, 가운데 진열대 두 줄 |
+| CAM2 | `renders/cuts/cctv-cam2_guide.png` | 과자 진열대 통로. 왼쪽 벽과 낮은 진열대, 오른쪽 큰 진열대, 안쪽 과자 벽 |
+| CAM5 | `renders/cuts/cctv-cam5f_guide.png` | 음료 냉장고 앞 통로. 앞쪽 진열대 섬 두 개, 왼쪽 유리벽, 안쪽 음료 냉장고 |
+| CAM4 | `renders/cuts/cctv-cam4_guide.png` | 출입문 안쪽. 손잡이 없는 유리 자동문과 통유리 벽, 매트, 창가 바 테이블·스툴 |
+
+```bash
+cd 3d
+for c in cctv-cam1 cctv-cam2 cctv-cam4 cctv-cam5f; do /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P cuts.py -- $c; done
+python3 postprocess.py cuts/cctv-cam1 cuts/cctv-cam2 cuts/cctv-cam4 cuts/cctv-cam5f
+```
+
+넣을 이미지: ① 그 칸의 `cctv-cam*_guide.png` ② `../src/assets/store/pano.webp` (완성된 매장 배경, 재질·조명 참고)
+
+```
+첫 번째 이미지는 편의점 천장에 달린 감시카메라 위치에서 렌더한 3D 블록아웃입니다.
+두 번째 이미지는 같은 매장을 사람 눈높이에서 찍은 완성 그림입니다(재질·색·조명 참고).
+
+첫 번째 이미지의 구도, 원근, 모든 벽·진열대·냉장고·계산대·문의 위치와 크기를 완전히 그대로 유지한 채
+두 번째 이미지와 같은 매장을 찍은 실제 CCTV 녹화 화면처럼 바꿔 주세요.
+
+- 알록달록한 조각 무늬는 과자·라면·음료 상품이 빽빽하게 진열된 자리입니다
+- 검은 면은 비 오는 어두운 밤의 통유리입니다. 유리 자동문에는 손잡이가 없습니다
+- 새벽, 천장 형광등의 차가운 흰빛, 광택 있는 타일 바닥. 사람 없음
+- 감시카메라 화질: 약간 낮은 해상도, 약한 노이즈, 살짝 바랜 색. 렌즈 왜곡은 아주 약하게만
+- 화면에 시각·REC·카메라 이름 같은 글자를 넣지 마세요 (게임이 따로 그립니다). 상품 글자와 로고도 읽히지 않게
+- 렌더에 없는 벽, 통로, 진열대, 문을 새로 만들지 마세요
+```
+
+- 결과는 16:9(1280×720 이상) JPG로 `src/assets/cctv/idle/CAM1.jpg` 등 같은 이름에 덮어쓴다. 칸에 `cover`로 채워지므로 가장자리가 조금 잘려도 된다
+- CCTV 장면 그림(`src/assets/cctv/<장면 id>.jpg`)도 같은 칸의 카메라라면 이 가이드와 같은 구도여야 칸이 바뀔 때 어긋나지 않는다
+
 ## 배경 위에 얹는 그림 (Python만, Blender 없이)
 
 `pano.webp`와 같은 구도(2016×780)의 투명 그림을 직접 그리는 스크립트. 저장소 루트에서 돌리고, 다시 돌려도 바이트까지 같은 파일이 나온다.
