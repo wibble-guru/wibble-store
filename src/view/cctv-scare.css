@@ -134,7 +134,50 @@
   }
 }
 
+/* 화면 전체 점프스케어 (JumpScare.tsx): 0.32초에 확 덮고 1.12초에 사라진다. 1.6초 뒤에는 안 보인다 */
+.jumpscare {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  background: #000;
+  pointer-events: none;
+  visibility: hidden;
+  animation: jumpscare-window 0.8s 0.32s steps(1);
+}
+
+.jumpscare-face {
+  position: absolute;
+  inset: -4%;
+  background: center / cover no-repeat;
+  animation: jumpscare-in 0.8s 0.32s steps(1) both;
+}
+
+@keyframes jumpscare-window {
+  0%, 100% {
+    visibility: visible;
+  }
+}
+
+@keyframes jumpscare-in {
+  0% { scale: 0.75; }
+  6% { scale: 1.1; translate: 0 0; }
+  14% { scale: 1.18; translate: -2.5% 1.5%; }
+  22% { scale: 1.14; translate: 2% -2%; }
+  30% { scale: 1.24; translate: -1.5% -1%; }
+  40% { scale: 1.2; translate: 2.5% 1.5%; }
+  50% { scale: 1.32; translate: -2% 0; filter: contrast(1.5) brightness(1.2); }
+  60% { scale: 1.3; translate: 1.5% -1.5%; filter: none; }
+  72% { scale: 1.45; translate: -2% 1%; }
+  84% { scale: 1.65; translate: 1% 0; }
+  92% { scale: 2; filter: brightness(0.3); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .jumpscare {
+    display: none;
+  }
+
   .cam.on .feed.shot.scare,
   .feed.shot.scare::before {
     animation: none;

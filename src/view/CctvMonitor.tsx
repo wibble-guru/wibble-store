@@ -7,6 +7,7 @@ import { playSfx } from "../sfx";
 import { audioContext, output } from "../audio";
 import { preloadImage } from "./preloadImage";
 import "./cctv-scare.css";
+import { JumpScare } from "./JumpScare";
 
 /**
  * CCTV 모달: 모니터 하나에 4분할(CAM1 CAM2 / CAM3 CAM4). CAM5(화장실 통로) 장면은 CAM3 칸에 띄운다.
@@ -109,7 +110,8 @@ function crop(cam: CamId) {
 
 /**
  * 얼굴이 정면으로 보이는 장면 → 그림 안 얼굴 위치(%, 1280×720 기준).
- * 이 장면이 뜨면 지직거리며 얼굴이 화면 가득 확 다가왔다가 다시 튕겨 나간다 (cctv-scare.css, 소리·진동은 useScareBuzz). 동작 줄이기 설정이면 그대로 둔다.
+ * 이 장면이 뜨면 지직거린 뒤 얼굴이 모니터를 넘어 화면 전체를 덮으며 비명을 지른다 (JumpScare.tsx, cctv-scare.css, 소리·진동은 useScareBuzz).
+ * 동작 줄이기 설정이면 그대로 둔다.
  */
 const FACE: Partial<Record<ShotId, { x: number; y: number }>> = {
   "q8-live-up": { x: 41.6, y: 24.9 },
@@ -193,7 +195,12 @@ function Feed({ cam, shot, cut }: { cam: CamId; shot: ShotId | null; cut: boolea
           ...(face && { "--face-x": `${face.x}%`, "--face-y": `${face.y}%` }),
         }
       : crop(cam);
-  return <div className={cls} style={style} />;
+  return (
+    <>
+      <div className={cls} style={style} />
+      {face && <JumpScare />}
+    </>
+  );
 }
 
 /** 얼굴 장면이 뜰 때 휴대폰이면 한 번 짧게 떤다 (동작 줄이기 설정이면 안 떤다) */
@@ -206,11 +213,45 @@ function useScareBuzz(on: boolean) {
     if (!on || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     // 지직(신호 끊김) → 쾅(얼굴이 다가옴, 진동) → 지직(튕겨 나감)
     staticBurst(0, 0.28, 0.35);
-    staticBurst(JUMP_IN_MS / 1000, 0.55, 0.9, true);
+    staticBurst(JUMP_IN_MS / 1000, 0.55, 1, true);
+    screech(JUMP_IN_MS / 1000, (JUMP_OUT_MS - JUMP_IN_MS) / 1000);
     staticBurst(JUMP_OUT_MS / 1000, 0.32, 0.5);
-    const t = window.setTimeout(() => navigator.vibrate?.([60, 40, 220]), JUMP_IN_MS);
+    const t = window.setTimeout(() => navigator.vibrate?.([120, 30, 500, 40, 200]), JUMP_IN_MS);
     return () => window.clearTimeout(t);
   }, [on]);
+}
+
+/** 비명: 살짝 어긋난 톱니파 여러 개를 빠르게 떨며 치솟게 한다. 겹쳐도 찢어지지 않게 압축기를 거친다 */
+function screech(delay: number, dur: number) {
+  const ctx = audioContext();
+  if (ctx.state !== "running") return;
+  const at = ctx.currentTime + delay;
+  const comp = ctx.createDynamicsCompressor();
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0, at);
+  env.gain.linearRampToValueAtTime(0.5, at + 0.02);
+  env.gain.setValueAtTime(0.5, at + dur * 0.85);
+  env.gain.linearRampToValueAtTime(0, at + dur);
+  env.connect(comp).connect(output());
+  const wobble = ctx.createOscillator();
+  wobble.frequency.value = 31;
+  const depth = ctx.createGain();
+  depth.gain.value = 90;
+  wobble.connect(depth);
+  for (const f of [740, 788, 1180, 1666, 2350]) {
+    const osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(f * 0.7, at);
+    osc.frequency.exponentialRampToValueAtTime(f * 1.15, at + 0.12);
+    osc.frequency.exponentialRampToValueAtTime(f * 0.9, at + dur);
+    depth.connect(osc.frequency);
+    osc.connect(env);
+    osc.start(at);
+    osc.stop(at + dur);
+  }
+  wobble.onended = () => comp.disconnect();
+  wobble.start(at);
+  wobble.stop(at + dur);
 }
 
 /**

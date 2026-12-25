@@ -92,8 +92,9 @@ export function ResultReport({ type, picks }: Props) {
       body: (
         <>
           <p className="store-report-big">{report.summary}</p>
-          {report.overview.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
           <p>{report.introduction}</p>
+          <h3>예를 들면</h3>
+          {report.overview.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
         </>
       ),
     },
@@ -334,25 +335,30 @@ export function ResultReport({ type, picks }: Props) {
             </button>
           ))}
         </div>
-        <div
-          key={tabs[tab].id}
-          className="store-report-card"
-          id={`store-panel-${tabs[tab].id}`}
-          role="tabpanel"
-          aria-labelledby={`store-tab-${tabs[tab].id}`}
-        >
-          {tabs[tab].body}
-          <div className="store-report-pager">
-            {tab < tabs.length - 1 ? (
-              <button type="button" onClick={() => pickTab(tab + 1)}>
-                다음 · {tabs[tab + 1].label} ▶
-              </button>
-            ) : (
-              <button type="button" onClick={() => pickTab(0)}>
-                ◀ 요약 보기
-              </button>
-            )}
-          </div>
+        {/* 모든 탭을 같은 자리에 겹쳐 두고 고른 것만 보인다: 상자 높이가 가장 긴 탭에 맞춰져 탭을 바꿔도 그대로다 */}
+        <div className="store-report-stack">
+          {tabs.map(({ id, body }, i) => (
+            <div
+              key={id}
+              className={`store-report-card${tab === i ? " on" : ""}`}
+              id={`store-panel-${id}`}
+              role="tabpanel"
+              aria-labelledby={`store-tab-${id}`}
+            >
+              {body}
+              <div className="store-report-pager">
+                {i < tabs.length - 1 ? (
+                  <button type="button" onClick={() => pickTab(i + 1)}>
+                    다음 · {tabs[i + 1].label} ▶
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => pickTab(0)}>
+                    ◀ 요약 보기
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
         <p className="store-report-note">이번 결과는 게임 속 선택을 바탕으로 한 재미용 해석이에요.</p>
       </section>
